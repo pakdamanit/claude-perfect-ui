@@ -65,6 +65,7 @@ def polish(text: str) -> str:
         text = rx.sub(rep, text)
     text = _JOIN_SUFFIX.sub(lambda m: ZWNJ + m.group(1), text)
     text = _JOIN_AFTER_HE.sub(lambda m: ZWNJ + m.group(1), text)
+    text = re.sub(r"(?<!\S)رو(?=\s|$)", "را", text)          # spoken object marker -> written
     text = _NUMBER.sub(lambda m: m.group(1).translate(_DIGITS).replace(".", "٫") + ("٪" if m.group(2) else ""), text)
     text = _QUOTES.sub(r"«\1»", text)
     text = re.sub(r"\s+([:؛،.!؟)»])", r"\1", text)          # no space before punctuation

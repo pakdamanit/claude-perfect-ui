@@ -34,19 +34,21 @@ _PROTECT = re.compile(
     r"|\b[a-z]+[A-Z]\w*\b"                      # camelCase
     r"|\b[A-Z0-9]{2,}[_-][A-Z0-9_-]+\b"         # CONST-NAMES
     r"|@[\w-]+"                                 # @mentions
+    r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"            # clock times (21:40)
 )
 # placeholder styles the model copies verbatim (measured: X0 and L0N survive 8/8); the second
 # is used when the text itself already contains something that looks like the first
 _PH_STYLES = (("X{}", re.compile(r"(?<![A-Za-z])X\s?(\d{1,3})(?!\d)", re.I)),
               ("L{}N", re.compile(r"(?<![A-Za-z])L(\d{1,3})N(?![A-Za-z])", re.I)))
-_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(\[])")
+_SENT_SPLIT = re.compile(r"(?<=[.!?*])\s+(?=[A-Z\"'(\[*])")
+_FULL_BOLD = re.compile(r"^\*\*([^*]+?)\*\*$")      # a whole sentence in bold keeps its bold
 _HAS_WORD = re.compile(r"[A-Za-z]{2,}")
 
 
 class _Job:
     """One translatable line: prefix + protected text, plus where its result goes."""
 
-    __slots__ = ("prefix", "bold", "spans", "sentences", "suffix", "_ph", "_back", "_used")
+    __slots__ = ("prefix", "bold", "spans", "sentences", "strong", "suffix", "_ph", "_back", "_used")
 
     def __init__(self, prefix: str, bold: str | None, text: str, suffix: str = "") -> None:
         self.prefix, self.suffix = prefix, suffix
@@ -56,9 +58,11 @@ class _Job:
         self.spans: list[str] = []
         if bold is not None:
             self.bold = self._protect(bold)
-        self.sentences = [s for s in _SENT_SPLIT.split(self._protect(text)) if s.strip()] if text.strip() else []
+        raw = [s for s in _SENT_SPLIT.split(self._protect(text, keep_bold=True)) if s.strip()] if text.strip() else []
+        self.strong = [bool(_FULL_BOLD.match(s.strip())) for s in raw]
+        self.sentences = [_unbold(s) for s in raw]
 
-    def _protect(self, text: str) -> str:
+    def _protect(self, text: str, keep_bold: bool = False) -> str:
         def sub(m: re.Match[str]) -> str:
             self.spans.append(m.group(0))
             return self._ph.format(len(self.spans) - 1)
@@ -68,7 +72,7 @@ class _Job:
                 self.spans.append(glossary.lookup(m.group(0)))
                 return self._ph.format(len(self.spans) - 1)
             text = glossary.PATTERN.sub(term, text)
-        return text.replace("**", "").replace("__", "")      # inner emphasis can't survive word reordering
+        return text if keep_bold else _unbold(text)
 
     def pieces(self) -> list[str]:
         return ([self.bold] if self.bold is not None else []) + self.sentences
@@ -76,7 +80,8 @@ class _Job:
     def build(self, out: list[str]) -> str:
         it = iter(out)
         bold = self._restore(next(it)) if self.bold is not None else None
-        body = " ".join(self._restore(s) for s in it)
+        body = " ".join(f"**{t}**" if strong else t
+                        for t, strong in ((_end_like(src, self._restore(o)), b) for src, o, b in zip(self.sentences, it, self.strong)))
         lost = [s for i, s in enumerate(self.spans) if i not in self._used]
         if lost:                                             # never drop code the model skipped
             body = (body + " " + " ".join(lost)).strip()
@@ -92,6 +97,17 @@ class _Job:
             self._used.add(i)
             return self.spans[i]
         return self._back.sub(back, text)
+
+
+def _end_like(src: str, out: str) -> str:
+    """The model sometimes drops the final full stop; put it back so sentences don't run together."""
+    if src.rstrip().endswith(".") and out and out[-1] not in ".!؟?:؛»)":
+        return out + "."
+    return out
+
+
+def _unbold(text: str) -> str:
+    return text.replace("**", "").replace("__", "")      # inner emphasis can't survive word reordering
 
 
 def _worth_translating(text: str) -> bool:

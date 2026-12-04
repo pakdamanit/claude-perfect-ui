@@ -3,4 +3,4 @@
 Runs a local open-source translation model (Argos Translate en->fa, CTranslate2).
 No network access at runtime, no API, no account.
 """
-__version__ = "1.1.0"
+__version__ = "1.2.0"

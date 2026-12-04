@@ -1,9 +1,15 @@
 # Offline Farsi translator (optional)
 
 Shows Claude's English replies in Farsi, inside the viewer. Translation runs on your own machine
-with an open-source model ([Argos Translate](https://github.com/argosopentech/argos-translate) en→fa,
-on [CTranslate2](https://github.com/OpenNMT/CTranslate2)). The model is downloaded once (~130 MB);
-after that nothing leaves your machine — no API, no account.
+with an open-source model ([quickmt en-fa](https://huggingface.co/quickmt/quickmt-en-fa), CC-BY-4.0,
+on [CTranslate2](https://github.com/OpenNMT/CTranslate2)). The model is downloaded once (~400 MB, checked
+against its SHA-256); after that nothing leaves your machine — no API, no account.
+
+Why this model: on the FLORES-200 English→Persian test it scores chrF 54.1 / BLEU 26.2, against
+49.6 / 20.6 for NLLB-200 600M, and it is about 20× faster. It also translated Claude-style replies more
+accurately than the Argos model used before. Contractions (*haven't*, *you'd*) are spelled out first:
+with them, the model answers in spoken Persian. Git's *push* is read as *upload*. An older Argos model
+folder (`models/translate-en_fa-1_5`) still works: set `FA_TRANSLATOR_MODEL` to its path.
 
 ## Install
 
@@ -48,7 +54,7 @@ wrong: each entry hides its context from the model, and verbs break the sentence
 ## API
 
 ```
-GET  /health                       -> {"ok": true, "model": "en-fa-1.5", "version": "1.0.0"}
+GET  /health                       -> {"ok": true, "model": "quickmt-en-fa", "version": "1.2.0"}
 POST /translate {"texts": [md, …]} -> {"texts": [md, …], "ms": 12}
 ```
 

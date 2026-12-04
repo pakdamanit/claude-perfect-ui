@@ -1,6 +1,6 @@
 """Local HTTP API (127.0.0.1 only).
 
-GET  /health                      -> {"ok": true, "model": "en-fa-1.5", "version": "1.0.0"}
+GET  /health                      -> {"ok": true, "model": "quickmt-en-fa", "version": "1.2.0"}
 POST /translate {"texts": [md…]}  -> {"texts": [md…], "ms": 12}
 """
 from __future__ import annotations

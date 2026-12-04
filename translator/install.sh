@@ -5,16 +5,19 @@
 #   translator/install.sh --uninstall   stop and remove the service (keeps the model)
 #   translator/install.sh --purge       uninstall and delete the model, venv and cache
 #
-# Runs a local open-source model (Argos Translate en->fa on CTranslate2) as a background
+# Runs a local open-source model (quickmt en->fa on CTranslate2, CC-BY-4.0) as a background
 # service on 127.0.0.1:8789. The model is downloaded once; after that nothing leaves your machine.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOME_DIR="${FA_TRANSLATOR_HOME:-$HOME/.claude/claude-perfect-ui/translator}"
 VENV="$HOME_DIR/venv"
-MODEL_NAME="translate-en_fa-1_5"
+# quickmt en-fa: FLORES-200 en->fa chrF 54.1 / BLEU 26.2 (NLLB-200 600M: 49.6 / 20.6), ~400 MB
+MODEL_NAME="quickmt-en-fa"
 MODEL_DIR="$HOME_DIR/models/$MODEL_NAME"
-MODEL_URL="https://argos-net.com/v1/$MODEL_NAME.argosmodel"
+MODEL_URL="https://huggingface.co/quickmt/quickmt-en-fa/resolve/main"
+MODEL_SHA256="ed71bb84740363f63d21a2b626e6b3440e39e5653d21768d4a59f30cd8eb73f1"   # model.bin
+MODEL_FILES="config.json source_vocabulary.json target_vocabulary.json src.spm.model tgt.spm.model"
 PORT="${FA_TRANSLATOR_PORT:-8789}"
 VIEWER_PORT="${RTL_VIEWER_PORT:-8787}"
 LOG="$HOME_DIR/translator.log"
@@ -67,17 +70,24 @@ if [ ! -x "$VENV/bin/python" ]; then "$PY" -m venv "$VENV"; ok "Created $VENV"; 
 "$VENV/bin/pip" install -q --disable-pip-version-check -r "$SRC/requirements.txt"
 ok "Packages ready (CTranslate2, SentencePiece)"
 
-# ---------- 2. model (one download, ~130 MB) ----------
-if [ -f "$MODEL_DIR/model/model.bin" ]; then
+# ---------- 2. model (one download, ~400 MB; checked against its published SHA-256) ----------
+sha() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1 || sha256sum "$1" | cut -d' ' -f1; }
+if [ -f "$MODEL_DIR/model.bin" ] && [ "$(sha "$MODEL_DIR/model.bin")" = "$MODEL_SHA256" ]; then
   ok "Model already present"
 else
-  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-  info "Downloading the en→fa model (one time) …"
-  curl -fL --retry 2 --max-time 900 -o "$TMP/m.zip" "$MODEL_URL" || die "Model download failed. Check your network."
-  unzip -q "$TMP/m.zip" -d "$TMP/x"
-  [ -f "$TMP/x/$MODEL_NAME/model/model.bin" ] || die "The download did not contain the model."
-  rm -rf "$TMP/x/$MODEL_NAME/stanza"           # sentence splitter for Argos; we split ourselves
-  rm -rf "$MODEL_DIR"; mv "$TMP/x/$MODEL_NAME" "$MODEL_DIR"
+  mkdir -p "$MODEL_DIR"
+  for f in $MODEL_FILES; do
+    curl -fsSL --retry 3 --max-time 300 -o "$MODEL_DIR/$f" "$MODEL_URL/$f" || die "Download of $f failed. Check your network."
+  done
+  info "Downloading the en→fa model (one time, ~400 MB) …"
+  got=""
+  for _ in 1 2 3; do   # resume a broken download; a wrong checksum starts over
+    curl -fL --retry 3 -C - -o "$MODEL_DIR/model.bin.part" "$MODEL_URL/model.bin" || { sleep 3; continue; }
+    if [ "$(sha "$MODEL_DIR/model.bin.part")" = "$MODEL_SHA256" ]; then got=1; break; fi
+    rm -f "$MODEL_DIR/model.bin.part"
+  done
+  [ -n "$got" ] || die "Model download failed or was corrupted. Run install.sh again."
+  mv -f "$MODEL_DIR/model.bin.part" "$MODEL_DIR/model.bin"
   ok "Model installed in $MODEL_DIR"
 fi
 
