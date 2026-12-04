@@ -372,6 +372,22 @@ function switchTo(sid){ current=sid; setView(sid); }
 // ---------- tabs, agents strip, meta ----------
 // set innerHTML only when it changed, so hover/tooltips survive the 1s polling
 function setHTML(el,h){ if (el._h!==h){ el._h=h; el.innerHTML=h; return true; } return false; }
+// Tab order stays put: a session that prints something does not jump to the front.
+// New sessions come first (newest first); known ones keep their place. Saved, so a reload keeps it too.
+const TAB_ORDER_KEY='faview-tab-order';
+let tabOrder=(()=>{ try { const a=JSON.parse(localStorage.getItem(TAB_ORDER_KEY)||'[]'); return Array.isArray(a)?a:[]; } catch(e){ return []; } })();
+function stableTabs(list){
+  const pos=new Map(tabOrder.map((sid,i)=>[sid,i]));
+  const fresh=list.filter(s=>!pos.has(s.sid));                       // already newest first
+  const known=list.filter(s=>pos.has(s.sid)).sort((a,b)=>pos.get(a.sid)-pos.get(b.sid));
+  const out=fresh.concat(known);
+  if (fresh.length){
+    const live=new Set(sessions.map(s=>s.sid));
+    tabOrder=fresh.map(s=>s.sid).concat(tabOrder.filter(sid=>live.has(sid)));
+    try { localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(tabOrder.slice(0,500))); } catch(e){}
+  }
+  return out;
+}
 function buildTabs(){
   const bar=document.getElementById('tabs');
   const now=Date.now()/1000;
@@ -445,7 +461,7 @@ function buildTabs(){
     return el;
   };
   // hidden tabs stay out of the bar (the one you are viewing stays); pinned tabs come first, outside groups
-  const shownTabs=SM ? sessions.filter(s=>!SM.offBar(s.sid) || s.sid===current) : sessions;
+  const shownTabs=stableTabs(SM ? sessions.filter(s=>!SM.offBar(s.sid) || s.sid===current) : sessions);
   const pinTabs=SM ? shownTabs.filter(s=>SM.pinned(s.sid)) : [], restTabs=SM ? shownTabs.filter(s=>!SM.pinned(s.sid)) : shownTabs;
   pinTabs.map(s=>({tab:s})).concat(TM ? TM.layout(restTabs, sessions) : restTabs.map(s=>({tab:s}))).forEach(it=>{
     if (it.tab){ bar.appendChild(mkTab(it.tab,false)); return; }
