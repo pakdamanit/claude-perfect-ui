@@ -1460,6 +1460,7 @@ body.side-rail .sd-more .tg-c::before{ content:'+'; }
 .cmp-queue .cq-img{ flex:none; display:inline-flex; align-items:center; gap:3px; color:var(--dim); font-size:11px; }
 .cmp-queue .cq-x{ flex:none; width:22px; height:22px; border:0; border-radius:6px; background:transparent; color:var(--dim); display:grid; place-items:center; cursor:pointer; }
 .cmp-queue .cq-x:hover{ background:color-mix(in srgb, var(--err, #f85149) 16%, transparent); color:var(--err, #f85149); }
+.cmp-queue .cq-src{ flex:none; padding:1px 7px; border-radius:999px; font-size:10.5px; color:var(--dim); border:1px solid var(--line-2); font-family:var(--font-mono, ui-monospace), monospace; }
 body.rtlui .cmp-queue{ direction:rtl; font-family:'Inter Variable','Vazirmatn',system-ui,sans-serif; }
 .cmp-queue .cq-now{ flex:none; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border:1px solid var(--line-2); border-radius:6px; background:transparent; color:var(--dim); font:inherit; font-size:11px; cursor:pointer; opacity:0; transition:opacity .12s; }
 .cmp-queue .cq-i:hover .cq-now, .cmp-queue .cq-now:focus-visible{ opacity:1; }

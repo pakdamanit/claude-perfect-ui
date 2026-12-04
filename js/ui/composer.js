@@ -248,10 +248,13 @@ export function Composer(){
   // waiting prompts: poll while any are queued (the server sends them together as one turn)
   const loadQueue = async sid => { try { const j = await (await fetch('/queue?sid=' + encodeURIComponent(sid))).json(); if (sid === current) setQueue(j.items || []); } catch (e) {} };
   useEffect(() => { setQueue([]); if (current) loadQueue(current); }, [current]);
+  // also while Claude is busy: messages typed in the terminal wait in Claude Code's own queue
+  const busyNow = !!(current && (sessions || []).some(s => s.sid === current && s.busy));
   useEffect(() => {
-    if (!queue.length || !current) return;
+    if ((!queue.length && !busyNow) || !current) return;
+    loadQueue(current);
     const id = setInterval(() => loadQueue(current), 2000); return () => clearInterval(id);
-  }, [queue.length, current]);
+  }, [queue.length, current, busyNow]);
   async function unqueue(i, now){
     try {
       const r = await fetch('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': (await getToken()) || '' }, body: JSON.stringify(now ? { sid: current, sendnow: i } : { sid: current, unqueue: i }) });
@@ -496,8 +499,11 @@ export function Composer(){
         ${pend.st === 'err' && html`<button class="cp-x" aria-label=${t('Close')} onClick=${() => setPend(null)}><${Icon} d=${I.x} size=${12} sw=${2.6}/></button>`}
       </div>`}
       ${queue.length > 0 && html`<div class="cmp-queue" role="list" aria-label=${t('Queued messages')}>
-        <div class="cq-h">${t('Queued')} · ${queue.length}<span>${t('sent together when Claude finishes')}</span></div>
-        ${queue.map((q, i) => html`<div class="cq-i" role="listitem">
+        <div class="cq-h">${t('Queued')} · ${queue.length}<span>${t(queue.every(q => q.terminal) ? 'Claude reads them when it is ready' : 'sent together when Claude finishes')}</span></div>
+        ${queue.map((q, i) => q.terminal ? html`<div class="cq-i cq-term" role="listitem">
+          <span class="cq-n">${i + 1}</span><bdi class="cq-t" dir="auto">${q.text}</bdi>
+          <span class="cq-src" title=${t('Typed in the terminal. Edit or remove it there.')}>${t('terminal')}</span>
+        </div>` : html`<div class="cq-i" role="listitem">
           <span class="cq-n">${i + 1}</span><bdi class="cq-t" dir="auto">${q.text || (q.images ? t('Image') : '')}</bdi>
           ${q.images > 0 && html`<span class="cq-img"><${Icon} d=${I.clip} size=${12}/>${q.images}</span>`}
           <button class="cq-now" data-tip=${t('Stop the current answer and send this now')} onClick=${() => unqueue(i, true)}><${Icon} d=${I.send || '<path d="M12 19V5M5 12l7-7 7 7"/>'} size=${12} sw=${2.4}/><span>${t('Send now')}</span></button>

@@ -156,7 +156,8 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, usageInfo())
 	case "/queue":
-		writeJSON(w, 200, map[string]any{"items": bgQueueList(q.Get("sid"))})
+		// the viewer's own queue (background turns), then messages waiting in the terminal
+		writeJSON(w, 200, map[string]any{"items": append(bgQueueList(q.Get("sid")), terminalQueue(q.Get("sid"))...)})
 	case "/browser":
 		writeJSON(w, 200, browserStatus())
 	case "/browser/activity":
