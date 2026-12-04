@@ -43,7 +43,26 @@ const caption = a => {
   return t(lbl) + (what ? ' · ' + what : '');
 };
 
+// Is this page itself open inside a robot-driven browser (Claude testing the viewer)?
+// Then no browser panel here, or the panel shows its own tab inside itself, again and
+// again (a mirror). Check: robot flag, or one of the panel Chrome's tabs has our title.
+const robotCheck = (async () => {
+  if (navigator.webdriver === true) return true;
+  const old = document.title, mark = 'cpui-self-' + Math.random().toString(36).slice(2);
+  document.title = mark;
+  let hit = false;
+  try { const j = await (await fetch('/browser', { cache: 'no-store' })).json(); hit = ((j && j.tabs) || []).some(x => x.title === mark); } catch (e) {}
+  if (document.title === mark) document.title = old;
+  return hit;
+})();
+
 export function BrowserPanel(){
+  const [robot, setRobot] = useState(null);   // null = still checking
+  useEffect(() => { robotCheck.then(setRobot); }, []);
+  return robot === false ? html`<${Panel}/>` : null;
+}
+
+function Panel(){
   useStore(['current', 'sessions', 'lang']);
   const [open, setOpen] = useState(read(OPEN_KEY) === '1');
   const [st, setSt] = useState(null);           // GET /browser
