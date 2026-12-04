@@ -144,6 +144,10 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"items": listFiles(q.Get("sid"), q.Get("q"))})
 	case "/queue":
 		writeJSON(w, 200, map[string]any{"items": bgQueueList(q.Get("sid"))})
+	case "/browser":
+		writeJSON(w, 200, browserStatus())
+	case "/browser/activity":
+		writeJSON(w, 200, browserActivity(q.Get("sid")))
 	case "/token":
 		writeJSON(w, 200, map[string]any{"token": s.token})
 	case "/open-apps":
@@ -158,7 +162,7 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 }
 
 var postPaths = map[string]bool{"/prompt": true, "/launch": true, "/answer": true, "/delete-session": true,
-	"/open": true, "/clone": true, "/reload": true, "/pick-folder": true, "/profiles": true}
+	"/open": true, "/clone": true, "/reload": true, "/pick-folder": true, "/browser": true, "/profiles": true}
 
 func (s *server) post(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
@@ -190,6 +194,12 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 	}
 	sid := str(body["sid"])
 	switch p {
+	case "/browser":
+		code, res := browserStart()
+		if code == 200 && str(body["newtab"]) != "" {
+			code, res = browserNewTab(str(body["newtab"]))
+		}
+		writeJSON(w, code, res)
 	case "/profiles":
 		code, res := profilesPost(body)
 		writeJSON(w, code, res)
@@ -386,6 +396,7 @@ func Serve(web fs.FS) error {
 	go modelsSeen()       // warm the /models cache
 	go warmProjects()     // warm the Projects modal
 	go BuildSearchIndex() // message search index
+	go browserAutostart() // Chrome on 9222 for the browser panel + Claude's chrome-devtools MCP
 	hs := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	err = hs.Serve(ln)
 	if errors.Is(err, http.ErrServerClosed) {

@@ -6,7 +6,9 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"mime"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -553,23 +555,42 @@ func startBg(sid, text string, paths []string) (bool, string) {
 	if exe == "" {
 		return false, "no_claude"
 	}
-	// no terminal to paste into: name each picture the way Claude Code does
-	prompt := text
+	// pictures go in as real image blocks (stream-json on stdin), like a terminal paste:
+	// Claude sees them at once, with no extra Read step that re-reads the whole chat
+	var stdinMsg []byte
 	if len(paths) > 0 {
-		ls := make([]string, len(paths))
-		for i, p := range paths {
-			ls[i] = "[Image: source: " + p + "]"
+		content := []any{}
+		if text != "" {
+			content = append(content, map[string]any{"type": "text", "text": text})
 		}
-		prompt += "\n\n" + strings.Join(ls, "\n")
+		for _, p := range paths {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			mt := mime.TypeByExtension(strings.ToLower(filepath.Ext(p)))
+			if mt == "" {
+				mt = "image/png"
+			}
+			content = append(content, map[string]any{"type": "image", "source": map[string]any{
+				"type": "base64", "media_type": mt, "data": base64.StdEncoding.EncodeToString(b)}})
+		}
+		stdinMsg, _ = json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+		stdinMsg = append(stdinMsg, '\n')
 	}
 	args := []string{"-p"}
 	if mode := cliMode(bgMode(sid)); permModeRx.MatchString(mode) {
 		args = append(args, "--permission-mode", mode)
 	}
 	if fresh {
-		args = append(args, "--session-id", sid, prompt) // first turn of a new session
+		args = append(args, "--session-id", sid) // first turn of a new session
 	} else {
-		args = append(args, "--resume", sid, prompt)
+		args = append(args, "--resume", sid)
+	}
+	if stdinMsg != nil {
+		args = append(args, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+	} else {
+		args = append(args, text)
 	}
 	logdir := filepath.Join(Base, "bg")
 	if err := os.MkdirAll(logdir, 0o755); err != nil {
@@ -592,6 +613,9 @@ func startBg(sid, text string, paths []string) (bool, string) {
 	env = append(env, "PATH="+filepath.Dir(exe)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	c := exec.Command(exe, args...)
 	c.Dir, c.Env, c.Stdout, c.Stderr = cwd, env, log, log
+	if stdinMsg != nil {
+		c.Stdin = bytes.NewReader(stdinMsg)
+	}
 	detach(c)
 	if err := c.Start(); err != nil {
 		log.Close()

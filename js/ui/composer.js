@@ -13,6 +13,7 @@ const I = {
   brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/>',
   slash: '<path d="M16 3 8 21"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
   folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
@@ -517,6 +518,8 @@ export function Composer(){
           <button class=${'cmp-tool' + ((row.ctx || 0) > 150000 ? ' cmp-hot' : '')} aria-label=${t('Compact conversation')} disabled=${busy || !current}
             data-tip=${t('Compact conversation (/compact): summarize it to free context') + (row.ctx ? ' · ' + fmtTok(row.ctx) : '')}
             onClick=${async () => { if (await send('/compact')) status('Compacting… the summary appears when it is done', 'warn'); }}><${Icon} d=${I.compact} size=${16}/></button>
+          <button class="cmp-tool" aria-label=${t('Browser panel')} data-tip=${t('Browser panel: see the Chrome Claude uses, live')}
+            onClick=${() => dispatchEvent(new Event('bp-toggle'))}><${Icon} d=${I.globe} size=${16}/></button>
           <div class="cmp-menuwrap">
             <button class="cmp-chip" aria-haspopup="menu" aria-expanded=${String(menu === 'model')} onClick=${e => { e.stopPropagation(); setMenu(menu === 'model' ? '' : 'model'); }}>
               <${Icon} d=${I.chip} size=${14}/><span>${shortModel(row.model)}</span><${Icon} d=${I.down} size=${12}/></button>

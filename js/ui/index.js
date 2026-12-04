@@ -6,6 +6,7 @@ import { Composer } from './composer.js';
 import { PermissionBanner } from './permission.js';
 import { ProjectsLayer, ProjectsButton } from './projects.js';
 import { Welcome } from './welcome.js';
+import { BrowserPanel } from './browser.js';
 
 mount(document.querySelector('header.top .ctrl'), html`<${TopBar}/>`);
 // same Projects button again in the sidebar head; CSS shows one of the two (sidebar open → sidebar one)
@@ -18,3 +19,4 @@ mount(document.getElementById('composerRoot'), html`<${Composer}/>`);
   mount(pr, html`<${PermissionBanner}/>`); }
 mount(document.body.appendChild(document.createElement('div')), html`<${ProjectsLayer}/>`);
 if (window.FIRST_RUN) mount(document.body.appendChild(document.createElement('div')), html`<${Welcome}/>`);
+mount(document.body.appendChild(document.createElement('div')), html`<${BrowserPanel}/>`);
