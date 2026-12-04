@@ -1,7 +1,7 @@
 // claude-perfect-ui · prompt box (Preact). Text, / commands + skills, images, ↑ history,
 // model + effort switch. the server types everything into the session's iTerm2 terminal.
 import { html, useStore, useState, useEffect, useRef, useLayoutEffect, t, Icon } from './lib.js';
-import { ProfileChip, RunErrorStrip, pickedProfile } from './profiles.js';
+import { ProfileChip, RunErrorStrip, pickedProfile, accountCommand } from './profiles.js';
 
 const I = {
   compact: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
@@ -413,6 +413,13 @@ export function Composer(){
   async function send(raw, retried){
     const sid = current, body = (raw ?? text).trim();
     if ((!body && !imgs.length) || !sid || (busy && !retried)) return;
+    // /login, /logout need a live prompt Claude can't get here: the viewer does them itself
+    const acct = /^\/(login|logout)$/i.exec(body);
+    if (acct && !imgs.length){
+      if (raw === undefined){ setText(''); draftSet(sid, ''); }
+      accountCommand(sid, acct[1].toLowerCase(), (m, kind) => status(m, kind));
+      return true;
+    }
     setBusy(true); status(imgs.length ? 'Sending image…' : 'Sending…', '');
     // show it at once: clear the box, keep a "sending" card above it; on error the text comes back
     const own = raw === undefined, sentImgs = own ? imgs : [];

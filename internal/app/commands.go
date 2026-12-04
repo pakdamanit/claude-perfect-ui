@@ -22,6 +22,7 @@ var builtins = [][2]string{
 	{"memory", "Edit memory files"}, {"agents", "Manage subagents"}, {"mcp", "Manage MCP servers"},
 	{"permissions", "Allow / deny tool rules"}, {"status", "Version, model, account"}, {"config", "Open settings"},
 	{"help", "List commands"}, {"fast", "Toggle fast mode"}, {"review", "Review a pull request"}, {"exit", "Quit Claude Code"},
+	{"login", "Log in to this account"}, {"logout", "Log out of this account"},
 }
 
 var fmRx = regexp.MustCompile(`(?s)^---\s*\n(.*?)\n---`)

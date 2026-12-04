@@ -67,6 +67,29 @@ async function login(p, onState){
   onState('failed');
 }
 
+// /login and /logout typed in the composer: run for this session's account.
+// say(text, kind) shows progress in the composer's status line.
+export async function accountCommand(sid, cmd, say){
+  const info = await getJSON('/session-profile?sid=' + encodeURIComponent(sid));
+  const id = picks[sid] || (info && info.profile) || 'main';
+  if (!list) await loadProfiles();
+  const p = (list || []).find(x => x.id === id) || { id, name: id };
+  if (cmd === 'logout'){
+    const j = await post({ op: 'logout', id: p.id });
+    if (j.error){ say(tr('Could not log out:') + ' ' + j.error, 'err'); return; }
+    delete auth[p.id]; loadProfiles(true);
+    say(tr('Logged out:') + ' ' + p.name, 'ok'); return;
+  }
+  await login(p, async (st, err) => {
+    if (st === 'running') say(tr('Finish the login in the browser window that opened…'), 'warn');
+    else if (st === 'done'){ loadProfiles(true); say(tr('Logged in ✓') + ' ' + p.name + (auth[p.id] && auth[p.id].email ? ' · ' + auth[p.id].email : ''), 'ok'); }
+    else {   // could not finish here: do it in a terminal
+      const j = await post({ op: 'login-terminal', id: p.id });
+      say(j.error ? tr('Login did not finish here.') + ' ' + (err || j.error) : tr('Opened a terminal to finish the login.'), j.error ? 'err' : 'warn');
+    }
+  });
+}
+
 // ---- Settings section ----
 const PLAN = { max: 'Max', pro: 'Pro', team: 'Team', enterprise: 'Enterprise', free: 'Free' };
 const initial = n => (Array.from((n || '?').trim())[0] || '?').toUpperCase();
