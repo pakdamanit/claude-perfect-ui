@@ -4,6 +4,8 @@
 // For ask / plan it also returns toolCall = the pending tool_use input from the transcript (questions,
 // options, previews, plan markdown); the screen only tells which step / row is active.
 // Answers go through POST /answer (token, whitelisted keys, server re-checks the dialog is unchanged).
+// readonly: no iTerm2 screen (Terminal.app, VS Code, Warp…): the question / plan comes from the transcript
+// and is only shown; the answer is given in the terminal ("Go to terminal" brings it to the front).
 import { html, useStore, useState, useEffect, useRef, t, Icon } from './lib.js';
 
 Store.define('perm', {});            // sid -> open dialog (pending ones only)
@@ -48,7 +50,7 @@ async function poll(){
   try {
     const d = await (await fetch('/permission?sid=' + encodeURIComponent(pick.sid), { cache: 'no-store' })).json();
     setPerm(pick.sid, candidates().some(s => s.sid === pick.sid) && d.pending ? d : null);
-    n.at = Date.now() + (!d.terminal ? NO_TERM : (d.pending || (WAITY(pick.phase) && Date.now() - n.since < 20000)) ? FAST : SLOW);
+    n.at = Date.now() + (d.pending ? FAST : !d.terminal ? NO_TERM : (WAITY(pick.phase) && Date.now() - n.since < 20000) ? FAST : SLOW);
   } catch (e){ n.at = Date.now() + SLOW; }
   finally { inflight = false; }
 }
@@ -150,8 +152,9 @@ export function PermissionBanner(){
     }, 2500);
     repoll(current); setTimeout(() => repoll(current), 1200);
   };
+  const ro = !!(d && d.readonly);
   const send = async (body, label) => {
-    if (!d || sending) return;
+    if (!d || sending || ro) return;
     setSending(true); setSt({ msg: t('Sending…'), cls: '' });
     finish(await post('/answer', { sid: current, sig: d.sig, ...body }), label);
   };
@@ -178,7 +181,7 @@ export function PermissionBanner(){
 
   // keyboard: ↑/↓ Home/End move, Enter answers, 1–9 direct, Esc = No / cancel, Space toggles (multi)
   useEffect(() => {
-    if (!d || d.kind === 'blocked' || !rows.length) return;
+    if (!d || d.kind === 'blocked' || d.readonly || !rows.length) return;
     const onKey = e => {
       if (Store.get('setOpen') || Store.get('projOpen') || e.metaKey || e.ctrlKey) return;
       const tg = e.target, inCard = root.current && root.current.contains(tg);
@@ -228,6 +231,29 @@ export function PermissionBanner(){
   const plan = d.kind === 'plan' ? ((call && call.plan) || d.plan || '') : '';
   const canNote = d.kind === 'ask' && d.notes && d.hasSubmit && !isMulti && !d.review;
   const termLines = (d.detail || '').split('\n').filter(l => l.trim() && !/^[\s─╌▔━│┌└├┐┘✂]+$/.test(l) && !/[┌└├┐┘│]/.test(l));
+
+  if (ro) return html`<div class=${'perm-card ro kind-' + d.kind} ref=${root} role="region" aria-label=${t(head)}>
+    <div class="pm-head" dir=${uiDir}>
+      <span class="pm-ico"><${Icon} d=${icon} size=${15}/></span><b>${t(head)}</b>
+      ${sess && html`<bdi class="pm-sess" title=${sess.cwd || ''}>${sess.title || sess.label}</bdi>`}
+    </div>
+    <div class="pm-body" dir=${bDir}>
+      ${(qs.length ? qs : [{ question: d.question, options: rows.map(o => ({ label: o.label, description: o.desc })) }]).map((x, i) => html`<div class="pm-roq">
+        ${(qs.length > 1 || x.header) && html`<span class="pm-rohd"><bdi>${x.header || ('Q' + (i + 1))}</bdi>${x.multiSelect && html` · ${t('choose any')}`}</span>`}
+        ${x.question && html`<div class="pm-q"><bdi>${x.question}</bdi></div>`}
+        ${Array.isArray(x.options) && x.options.length > 0 && html`<div class="pm-opts" role="list">
+          ${x.options.map((o, j) => html`<div role="listitem" class="pm-opt k-allow"><span class="pm-n">${j + 1}</span>
+            <span class="pm-lbl" dir="auto"><span><${Label} text=${o && o.label}/></span>${o && o.description && html`<small dir="auto">${o.description}</small>`}</span></div>`)}
+        </div>`}
+      </div>`)}
+      ${plan && html`<div class="pm-plan md" dir="auto" dangerouslySetInnerHTML=${{ __html: typeof mdToHtml === 'function' ? mdToHtml(plan) : esc(plan) }}></div>`}
+    </div>
+    <div class="pm-foot" dir=${uiDir}>
+      <button class="pm-btn pri" onClick=${goTerminal}><${Icon} d=${TERM} size=${13}/>${t('Go to terminal')}</button>
+      ${st ? html`<span class=${'pm-st ' + st.cls} role="status">${st.msg}</span>`
+        : html`<span class="pm-hint pm-rohint">${t('Answer in the terminal. Answering from here works with iTerm2.')}</span>`}
+    </div>
+  </div>`;
 
   return html`<div class=${'perm-card kind-' + d.kind} ref=${root} role="region" aria-label=${t(head)}>
     <div class="pm-head" dir=${uiDir}>

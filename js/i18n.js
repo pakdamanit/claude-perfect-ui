@@ -4,6 +4,8 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'Answer in the terminal. Answering from here works with iTerm2.':['در ترمینال جواب دهید. جواب دادن از اینجا با iTerm2 کار می‌کند.','أجب في الطرفية. الإجابة من هنا تعمل مع iTerm2.'],
+  'choose any':['چند گزینه مجاز است','اختر أيًّا منها'],
   'Follow':['دنبال‌کردن','متابعة'], 'Last reply':['پاسخ آخر','آخر رد'], 'Total out':['کل خروجی','إجمالي الناتج'], 'Context':['کانتکست','السياق'],
   'Settings':['تنظیمات','الإعدادات'], 'Saved in this browser':['در همین مرورگر ذخیره می‌شود','محفوظة في هذا المتصفح'],
   'Language':['زبان','اللغة'], 'Menus, labels and tooltips':['منوها، برچسب‌ها و راهنماها','القوائم والتسميات والتلميحات'],

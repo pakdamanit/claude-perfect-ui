@@ -559,6 +559,36 @@ func pendingTool(sid string) map[string]any {
 	return nil
 }
 
+// transcriptDialog: the waiting AskUserQuestion / ExitPlanMode call as a read-only dialog,
+// built from the transcript alone (no terminal access needed). Answers are given in the terminal.
+func transcriptDialog(sid string) map[string]any {
+	pt := pendingTool(sid)
+	if pt == nil {
+		return nil
+	}
+	in := mp(pt["input"])
+	d := map[string]any{"pending": true, "readonly": true, "source": "transcript", "toolCall": pt}
+	switch str(pt["name"]) {
+	case "AskUserQuestion":
+		qs := arr(in["questions"])
+		if len(qs) == 0 {
+			return nil
+		}
+		q := mp(qs[0])
+		var opts []map[string]any
+		for i, o := range arr(q["options"]) {
+			om := mp(o)
+			opts = append(opts, map[string]any{"n": i + 1, "label": str(om["label"]), "desc": str(om["description"]), "kind": "allow", "sel": false})
+		}
+		d["kind"], d["question"], d["options"], d["multi"] = "ask", str(q["question"]), opts, q["multiSelect"] == true
+	case "ExitPlanMode":
+		d["kind"], d["question"] = "plan", ""
+	default:
+		return nil
+	}
+	return withSig(d)
+}
+
 type permEntry struct {
 	t   time.Time
 	res map[string]any
@@ -607,10 +637,12 @@ func sessionPermission(sid string, fresh bool) map[string]any {
 		tty = sessionTty(sid)
 	}
 	res := map[string]any{"pending": false, "terminal": tty != ""}
-	if tty != "" {
+	screenRead := false
+	if tty != "" && itermInstalled() {
 		out, _, err := osascript(screenScript, 15*time.Second, tty)
 		switch {
 		case strings.HasPrefix(out, "SCREEN:"):
+			screenRead = true
 			if p := parsePermission(out[7:]); p != nil {
 				res = p
 			}
@@ -626,6 +658,17 @@ func sessionPermission(sid string, fresh bool) map[string]any {
 			res["error"] = "osascript: " + runeCut(err.Error(), 120)
 		default:
 			res["iterm"] = false
+		}
+	} else if tty != "" {
+		res["iterm"] = false
+	}
+	// no iTerm2 screen to read (Terminal.app, VS Code, Warp, Linux, Windows…): show the open
+	// question / plan from the transcript, read-only. The screen, when we have it, stays the
+	// source of truth: it knows the dialog is still open and which step is active.
+	if !screenRead && res["pending"] != true {
+		if q := transcriptDialog(sid); q != nil {
+			q["terminal"] = res["terminal"]
+			res = q
 		}
 	}
 	permCMu.Lock()
