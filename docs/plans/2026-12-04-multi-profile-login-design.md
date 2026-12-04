@@ -1,6 +1,6 @@
 # Multi-profile login — design
 
-Status: sections 1–3 agreed. Section 4 (tests + build order) still open.
+Status: sections 1–3 agreed. Section 4 drafted, waiting for review.
 
 ## Goal
 
@@ -100,4 +100,26 @@ Security: tokens never leave the server; the API returns only email and plan.
 
 ## 4. Tests and build order
 
-Open.
+Build in small steps. Each step ships alone and does not break today's single-account use
+(no profiles.json = only `main`, same as now).
+
+| # | Step | Files | Tests |
+|---|---|---|---|
+| 1 | Profile store: load/save `profiles.json`, `main` always present, dir validation | `profiles.go` | unit: missing file → `[main]`; bad id/name rejected; path must stay under `~/.claude-profiles` |
+| 2 | Create profile: make dir + symlinks; Import old dir (move sessions, never overwrite, rename to `projects.bak`) | `profiles.go` | unit in `t.TempDir()` with fake HOME: links point right; existing session not overwritten; nothing deleted |
+| 3 | Auth: `status` (parallel, 5 s timeout), `login` (bg run + poll + iTerm fallback), `logout` | `profiles.go`, `server.go` | unit: parse `auth status --json` sample; manual: log in a new profile |
+| 4 | Error detect in `bgAfter`: `not_logged_in` / `usage_limit` from log tail | `terminal.go` | table test with sample log lines |
+| 5 | Send with profile: `startBg`, `newSession`, `launch` add `CLAUDE_CONFIG_DIR`; save last profile in `sessmeta` | `terminal.go`, `sessmeta` | unit: env built right; `main` adds no env var |
+| 6 | Running-session profile (`ps eww`) + terminal restart with new profile, queue while busy | `terminal.go` | unit: parse `ps eww` output; manual: switch profile on an open iTerm session |
+| 7 | UI: Profiles page in settings | `js/settings.js`, `js/ui/*`, `i18n.js` | manual |
+| 8 | UI: composer profile dropdown, sidebar badge, login / limit banners | `js/ui/composer.js`, `sidebar.js` | manual |
+
+Manual end-to-end check before release:
+1. Add profile → log in → email shows.
+2. Send in a background session with profile B → reply appears in the same session.
+3. Same with a session open in iTerm → tab restarts under B, message typed.
+4. Log out B → send → "not logged in" banner → Login works.
+5. Import `~/.claude-account1` → its old sessions show in the list.
+
+Security checks: profile id `^[a-z0-9-]{1,32}$`; no path from the client is used as-is;
+API never returns tokens; Windows/Linux: same code, no `ps eww` (fallback: last saved profile).
