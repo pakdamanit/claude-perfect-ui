@@ -25,16 +25,27 @@ const PHASE = { thinking: 'Thinking…', writing: 'Writing…', compacting: 'Com
 const elapsed = s => fmtDur(Math.max(0, Math.floor(s)) * 1000);   // units follow the UI language
 // "Run in background" for a long shell command: a terminal session gets Ctrl+B;
 // a background run can only stop the command (Claude goes on with the turn).
-async function bgTool(sid, btn){
-  btn.disabled = true;
-  const say = m => window.TabActions && TabActions.toast(m);
-  try {
-    const tk = (await (await fetch('/token', { cache: 'no-store' })).json()).token || '';
-    const r = await fetch('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': tk }, body: JSON.stringify({ sid, bgtool: 1 }) });
-    const j = await r.json().catch(() => ({}));
-    say(!j.ok ? 'No command to move' : j.how === 'background' ? 'Command moved to the background' : 'Command stopped — Claude goes on');
-  } catch (e) { say('Could not reach the viewer server.'); }
-  setTimeout(() => { btn.disabled = false; }, 2000);
+function BgBtn({ sid, psince }){
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setBusy(false); }, [psince]);   // a new command: the button is fresh again
+  const go = async () => {
+    if (busy) return;
+    setBusy(true);
+    const say = m => window.TabActions && TabActions.toast(m);
+    let ok = false;
+    try {
+      const tk = (await (await fetch('/token', { cache: 'no-store' })).json()).token || '';
+      const r = await fetch('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': tk }, body: JSON.stringify({ sid, bgtool: 1 }) });
+      const j = await r.json().catch(() => ({}));
+      ok = !!j.ok;
+      say(ok ? (j.how === 'background' ? t('Command moved to the background') : t('Command stopped — Claude goes on'))
+             : t('Could not move the command') + (j.error ? ': ' + t(j.error) : ''));
+    } catch (e) { say(t('Could not reach the viewer server.')); }
+    if (!ok) setBusy(false);   // on success stay "working…" until the row moves on
+  };
+  return html`<button class=${'wk-bg' + (busy ? ' on' : '')} disabled=${busy} aria-busy=${String(busy)}
+    data-tip=${t('Stop waiting for this command')} onClick=${go}>
+    ${busy ? html`<span class="wk-spin" aria-hidden="true"></span>${t('Moving…')}` : t('Run in background')}</button>`;
 }
 export function Working(){
   useStore(['sessions', 'current', 'view', 'lang']);
@@ -50,8 +61,7 @@ export function Working(){
     <span class="wk-orb" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="wk-lbl">${tool ? t('Running') + ' ' + tool + '…' : t(PHASE[ph] || 'Thinking…')}</span>
     ${tool && s.psince ? html`<span class="wk-time" data-tip=${t('How long this command has been running')}>${elapsed(Date.now() / 1000 - s.psince)}</span>` : null}
-    ${tool === 'Bash' && !aid ? html`<button class="wk-bg" data-tip=${t('Stop waiting for this command')}
-      onClick=${e => bgTool(current, e.currentTarget)}>${t('Run in background')}</button>` : null}
+    ${tool === 'Bash' && !aid ? html`<${BgBtn} sid=${current} psince=${s.psince}/>` : null}
     ${s.since ? html`<span class=${'wk-time' + (tool && s.psince ? ' wk-total' : '')} data-tip=${t('Since your message')}>${tool && s.psince ? t('total') + ' ' : ''}${elapsed(Date.now() / 1000 - s.since)}</span>` : null}
     ${!tool && html`<div class="wk-sk"><div class="sk sk-line" style="width:82%"></div><div class="sk sk-line" style="width:64%"></div></div>`}
   </div>`;

@@ -603,7 +603,11 @@ body.rtlui .img-broken{ direction:rtl; font-family:'Inter Variable','Vazirmatn',
 .working{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:6px 0 24px; color:var(--claude); font-size:13.5px; animation:faNew .2s ease-out; }
 .working[hidden]{ display:none; }
 .wk-bg{ font:inherit; font-size:11.5px; padding:2px 9px; border-radius:999px; border:1px solid var(--line, rgba(255,255,255,.14)); background:transparent; color:var(--dim); cursor:pointer; }
-.wk-bg:hover{ color:var(--claude); border-color:var(--claude); } .wk-bg:disabled{ opacity:.5; cursor:default; }
+.wk-bg{ display:inline-flex; align-items:center; gap:6px; }
+.wk-bg:hover{ color:var(--claude); border-color:var(--claude); } .wk-bg:disabled{ cursor:default; } .wk-bg.on{ color:var(--claude); border-color:var(--claude); }
+.wk-spin{ width:10px; height:10px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:wkSpin .7s linear infinite; }
+@keyframes wkSpin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .wk-spin{ animation-duration:2s; } }
 .wk-lbl{ font-weight:600; } .wk-time{ direction:ltr; unicode-bidi:isolate; font-family:var(--font-mono); font-size:11.5px; color:var(--dim); font-variant-numeric:tabular-nums; } .wk-total{ opacity:.65; font-size:10.5px; }
 .wk-orb{ display:inline-flex; gap:4px; } .wk-orb i{ width:6px; height:6px; border-radius:50%; background:var(--claude); animation:wkDot 1.2s ease-in-out infinite; }
 .wk-orb i:nth-child(2){ animation-delay:.15s; } .wk-orb i:nth-child(3){ animation-delay:.3s; }
@@ -1728,3 +1732,11 @@ body.bp-drag .bp-screen{ pointer-events:none; }
 .pf-strip svg{ color:var(--warn); flex-shrink:0; }
 .pf-strip > span{ flex:1; min-width:160px; }
 .cmp-chip.pf-chip span{ max-width:9ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* a sent message Claude has not written down yet: faded, with a spinner and a seconds counter */
+.pend-blk{ opacity:.62; }
+.pend-blk .ps{ display:inline-flex; align-items:center; gap:6px; }
+.pend-blk .ps-spin{ width:11px; height:11px; border-radius:50%; border:2px solid var(--line-2); border-top-color:var(--claude);
+  animation:ps-spin .8s linear infinite; }
+.pend-blk .ps-t{ white-space:pre-wrap; }
+@keyframes ps-spin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce){ .pend-blk .ps-spin{ animation-duration:2.4s; } }

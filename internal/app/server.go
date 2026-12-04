@@ -271,8 +271,8 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, 400, map[string]any{"error": "bad session"})
 				return
 			}
-			ok, how := bgTool(sid)
-			writeJSON(w, 200, map[string]any{"ok": ok, "how": how})
+			ok, how, why := bgTool(sid, truthy(body["dry"]))
+			writeJSON(w, 200, map[string]any{"ok": ok, "how": how, "error": why})
 		case truthy(body["new"]):
 			code, res := newSession(str(body["cwd"]), str(body["text"]), arr(body["images"]), str(body["profile"]))
 			writeJSON(w, code, res)

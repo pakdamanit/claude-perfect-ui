@@ -533,14 +533,18 @@ func stopTurn(sid string) bool {
 // A terminal session gets Ctrl+B (Claude Code's own "run in background").
 // A background run (claude -p) can't be asked to do that, so only the command
 // is stopped: its shell runs in its own process group, Claude gets the result
-// (exit 130) and goes on with the turn. how = "background" | "stopped".
-func bgTool(sid string) (bool, string) {
-	if !sessionBusy(sid) {
-		return false, ""
-	}
+// and goes on with the turn. how = "background" | "stopped"; why says what failed.
+// dry: only report what would happen.
+func bgTool(sid string, dry bool) (ok bool, how, why string) {
 	if tty := sessionTty(sid); tty != "" && IsMac {
-		out, _ := sendKeys(tty, []int{2})
-		return out == "ok", "background"
+		if dry {
+			return true, "background", ""
+		}
+		out, er := sendKeys(tty, []int{2})
+		if out != "ok" {
+			return false, "background", "could not press Ctrl+B in the terminal: " + strings.TrimSpace(out+" "+er)
+		}
+		return true, "background", ""
 	}
 	var owners []int
 	bgMu.Lock()
@@ -548,22 +552,28 @@ func bgTool(sid string) (bool, string) {
 		owners = append(owners, r.cmd.Process.Pid)
 	}
 	bgMu.Unlock()
+	owners = append(owners, strayRuns(sid)...)
 	if len(owners) == 0 {
-		owners = strayRuns(sid)
+		return false, "stopped", "no Claude process for this session"
 	}
-	stopped := false
-	for _, pid := range toolShells(owners) {
-		if interrupt(pid) == nil {
-			stopped = true
-			go func(pg int) {
-				time.Sleep(3 * time.Second)
-				if pidAlive(pg) {
-					_ = killGroup(pg)
-				}
-			}(pid)
+	shells := toolShells(owners)
+	if len(shells) == 0 {
+		return false, "stopped", "no command is running right now"
+	}
+	if dry {
+		return true, "stopped", ""
+	}
+	pg := shells[0]
+	if err := interrupt(pg); err != nil {
+		return false, "stopped", err.Error()
+	}
+	go func() {
+		time.Sleep(3 * time.Second)
+		if pidAlive(pg) {
+			_ = killGroup(pg)
 		}
-	}
-	return stopped, "stopped"
+	}()
+	return true, "stopped", ""
 }
 
 // toolShells: the newest Bash-tool shell started by these claude pids (the command
