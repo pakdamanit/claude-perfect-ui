@@ -22,7 +22,17 @@ function split(u, acct){
 // open / closed account sections in the panel, remembered across reloads
 const OPEN_KEY = 'ug-acct-open';
 const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch (e) { return new Set(); } };
-const level = used => used >= 85 ? 'bad' : used >= 60 ? 'mid' : 'ok';
+// color by pace (where this rate ends up), not only by how full it is:
+// ok = under pace (room) · pace = on pace (±5) · mid = 5–15 ahead · bad = 15+ ahead, runs out before
+// the reset at this rate, or 85%+ used. Without pace data (no reset time): by how full it is.
+function tone(w){
+  if (!w) return 'none';
+  if (w.used >= 85) return 'bad';
+  if (w.ahead === undefined) return w.used >= 60 ? 'mid' : 'ok';
+  if (w.ahead > 15 || runsOut(w) > 0) return 'bad';
+  if (w.ahead > 5) return 'mid';
+  return w.ahead >= -5 ? 'pace' : 'ok';
+}
 
 // ---------- data: one shared poll for the gauge and the panel ----------
 // last known numbers, kept in the browser: the gauge shows them at once on load and keeps them
@@ -95,7 +105,7 @@ const title = w => w.key === 'five_hour' ? t('Session usage') : t(w.label);
 
 // ---------- one bar: fill = used, white marker = where an even pace would be now ----------
 function Bar({ w }){
-  return html`<span class=${'ug-bar ' + level(w.used)} aria-hidden="true">
+  return html`<span class=${'ug-bar ' + tone(w)} aria-hidden="true">
     <i class="ug-fill" style=${'width:' + Math.min(100, w.used) + '%'}></i>
     ${w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + w.elapsed + '%'}></i>`}
   </span>`;
@@ -108,7 +118,7 @@ function Row({ w, note }){
   return html`<div class="ug-row">
     <div class="ug-top"><span class="ug-name"><b>${title(w)}</b>
       ${w.key === 'five_hour' ? html`<small>${t('5-hour rolling window')}</small>` : html`<span class="ug-tag">${t('Weekly')}</span>`}</span>
-      <span class=${'ug-pct ' + level(w.used)}>${pct(w.used)} <small>${t('used')}</small></span></div>
+      <span class=${'ug-pct ' + tone(w)}>${pct(w.used)} <small>${t('used')}</small></span></div>
     <${Bar} w=${w}/>
     <div class="ug-meta">
       ${w.resets_at && html`<span>${t('Resets')} ${when(w.resets_at)}</span>`}
@@ -231,7 +241,7 @@ export function UsageGauge(){
     : t('Plan usage');
   const acctCol = curName ? (split(Store.get('usage'), Store.get('acct')).cur || {}).color || acctColor(0) : '';
   return html`<div class=${'ug-wrap' + (Store.get('pinGauge') ? ' pinned' : '')} ref=${ref} style=${acctCol ? '--acct:' + acctCol : ''}>
-    <button class=${'ug-btn tip-r' + (acctCol ? ' is-acct' : '') + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
+    <button class=${'ug-btn tip-r' + (acctCol ? ' is-acct' : '') + (open ? ' tipoff' : '') + ' ' + tone(w) + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
