@@ -129,6 +129,11 @@ func TestImportMovesSessionsWithoutOverwrite(t *testing.T) {
 	write(t, filepath.Join(old, "projects", "-y", "b.jsonl"), "B")
 	write(t, filepath.Join(old, "settings.json"), `{"old":1}`)
 	write(t, filepath.Join(old, ".claude.json"), "LOGIN")
+	write(t, filepath.Join(h, ".claude-tmp", "projects", "-z", "z.jsonl"), "Z") // a copy, not an account
+
+	if _, _, err := importProfile(filepath.Join(h, ".claude-tmp"), ""); err == nil {
+		t.Error("non-account folder imported")
+	}
 
 	if c := importCandidates(); len(c) != 1 || c[0] != old {
 		t.Fatalf("candidates %v", c)

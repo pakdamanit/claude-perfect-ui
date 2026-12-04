@@ -416,3 +416,28 @@ Object.assign(L10N, {
   'Pick your language. You can change everything later in Settings.':['زبان خود را انتخاب کنید. بعداً همه‌چیز را در تنظیمات می‌توانید تغییر دهید.','اختر لغتك. يمكنك تغيير كل شيء لاحقًا من الإعدادات.'],
   'Start':['شروع','ابدأ'],
 });
+// Claude accounts (js/ui/profiles.js)
+Object.assign(L10N, {
+  'Claude accounts':['اکانت‌های Claude','حسابات Claude'],
+  'Log in to several accounts, then pick one per message in the box below. History, settings and skills are shared.':['با چند اکانت لاگین کنید و برای هر پیام، اکانت را در جعبه‌ی پیام انتخاب کنید. تاریخچه، تنظیمات و اسکیل‌ها مشترک‌اند.','سجّل الدخول بعدة حسابات، ثم اختر حسابًا لكل رسالة في مربع الكتابة. السجل والإعدادات والمهارات مشتركة.'],
+  'Profile name':['نام پروفایل','اسم الملف الشخصي'],
+  'Not logged in':['لاگین نیست','غير مسجّل الدخول'],
+  'Finish the login in the browser window that opened…':['ورود را در پنجره‌ی مرورگری که باز شد تمام کنید…','أكمل تسجيل الدخول في نافذة المتصفح التي فُتحت…'],
+  'Login did not finish here.':['ورود اینجا کامل نشد.','لم يكتمل تسجيل الدخول هنا.'],
+  'Log in with Terminal':['ورود با ترمینال','الدخول عبر الطرفية'],
+  'Log in':['ورود','تسجيل الدخول'], 'Log out':['خروج','تسجيل الخروج'], 'Rename':['تغییر نام','إعادة تسمية'],
+  'Remove from list':['حذف از لیست','إزالة من القائمة'],
+  'Only removes it from this list. Its folder and login stay.':['فقط از این لیست حذف می‌شود. پوشه و لاگینش باقی می‌ماند.','تُزال من القائمة فقط. يبقى المجلد وتسجيل الدخول.'],
+  'New account name, e.g. Work':['نام اکانت جدید، مثلاً Work','اسم الحساب الجديد، مثل Work'],
+  'Add and log in':['افزودن و ورود','إضافة وتسجيل الدخول'],
+  'Import':['وارد کردن','استيراد'], 'Added':['اضافه شد','تمت الإضافة'], 'sessions moved':['سشن منتقل شد','جلسات نُقلت'],
+  'Account that sends your next message':['اکانتی که پیام بعدی شما را می‌فرستد','الحساب الذي يرسل رسالتك التالية'],
+  'Send as':['ارسال با','إرسال باسم'], 'Send with':['ارسال با','إرسال بـ'],
+  'If the session is open in a terminal under another account, that tab restarts first.':['اگر سشن با اکانت دیگری در ترمینال باز باشد، اول همان تب ری‌استارت می‌شود.','إذا كانت الجلسة مفتوحة في الطرفية بحساب آخر، يُعاد تشغيل ذلك التبويب أولًا.'],
+  'is not logged in. Your message was not sent.':['لاگین نیست. پیام شما ارسال نشد.','غير مسجّل الدخول. لم تُرسل رسالتك.'],
+  'hit its usage limit. Your message was not sent.':['به سقف مصرف رسیده. پیام شما ارسال نشد.','بلغ حد الاستخدام. لم تُرسل رسالتك.'],
+  'could not take over the terminal tab. Send again, or close the tab.':['نتوانست تب ترمینال را عوض کند. دوباره بفرستید یا تب را ببندید.','تعذّر تبديل تبويب الطرفية. أرسل مجددًا أو أغلق التبويب.'],
+  'Waiting for login…':['در انتظار ورود…','بانتظار تسجيل الدخول…'],
+  'Switching the terminal tab to the other account, then sending…':['تب ترمینال به اکانت دیگر عوض می‌شود، بعد پیام ارسال می‌شود…','يُبدَّل تبويب الطرفية إلى الحساب الآخر ثم تُرسل الرسالة…'],
+  'That account is no longer in the list. Pick another one.':['این اکانت دیگر در لیست نیست. اکانت دیگری انتخاب کنید.','هذا الحساب لم يعد في القائمة. اختر حسابًا آخر.'],
+});

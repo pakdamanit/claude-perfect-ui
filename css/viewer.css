@@ -1578,3 +1578,27 @@ body.bp-drag .bp-screen{ pointer-events:none; }
 .bp-give{ background:#2f9e44; color:#fff; }
 .bp-give:hover{ background:#2b8a3e; }
 @media (max-width:760px){ body.bp-open{ --bp-w:0px; } .bp{ width:100%; } }
+
+/* ---- Claude accounts (js/ui/profiles.js) ---- */
+.pf-row{ display:flex; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+.pf-row:last-of-type{ border-bottom:0; }
+.pf-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--dim); flex-shrink:0; margin-top:6px; }
+.pf-dot.on{ background:var(--ok); } .pf-dot.off{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--dim); }
+.pf-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.pf-main b{ font-size:13px; font-weight:600; color:var(--text); }
+.pf-main small{ font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+.pf-note{ color:var(--warn) !important; } .pf-note.err{ color:var(--err) !important; }
+.pf-link{ background:none; border:0; padding:0 4px; color:var(--blue-t); text-decoration:underline; cursor:pointer; font:inherit; }
+.pf-acts{ display:flex; gap:4px; flex-shrink:0; }
+.pf-acts .btn.ghost, .pf-imp .btn.ghost{ background:transparent; }
+.pf-add{ display:flex; gap:6px; margin-top:8px; }
+.pf-in{ flex:1; min-width:0; padding:5px 9px; border-radius:8px; border:1px solid var(--line); background:var(--surface-2, transparent); color:var(--text); font:inherit; font-size:13px; }
+.pf-imp{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; font-size:12.5px; color:var(--muted); }
+.cmp-menu .pf-opt{ display:flex; align-items:center; gap:8px; }
+.cmp-menu .pf-opt .pf-dot{ margin-top:0; }
+.cmp-menu .pf-opt small{ margin-inline-start:auto; font-size:11px; color:var(--dim); padding-inline-start:12px; }
+.pf-strip{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 8px; padding:8px 12px; border-radius:10px;
+  background:var(--warn-bg); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); color:var(--text); font-size:13px; }
+.pf-strip svg{ color:var(--warn); flex-shrink:0; }
+.pf-strip > span{ flex:1; min-width:160px; }
+.cmp-chip.pf-chip span{ max-width:9ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

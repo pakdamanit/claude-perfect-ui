@@ -198,7 +198,7 @@ const TabActions = (() => {
   async function startNew(cwd, text){
     try {
       const r = await fetch('/prompt', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Viewer-Token':(await token()) || '' },
-        body: JSON.stringify({ new:1, cwd, text }) });
+        body: JSON.stringify({ new:1, cwd, text, profile: (window.Profiles && Profiles.defaultId()) || '' }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.sid){ if (j.error === 'bad token') tok = null; toast(tr('Could not start') + (j.error ? ': ' + j.error : '')); return false; }
       toast(tr('New session started in the background'));

@@ -299,7 +299,8 @@ func importCandidates() []string {
 	out := []string{}
 	hits, _ := filepath.Glob(filepath.Join(Home, ".claude-*"))
 	for _, h := range hits {
-		if fi, err := os.Stat(h); err == nil && fi.IsDir() && validProfileDir(h) && !have[h] {
+		// only real Claude config dirs: they hold a .claude.json (login + state)
+		if fi, err := os.Stat(h); err == nil && fi.IsDir() && validProfileDir(h) && !have[h] && fileExists(filepath.Join(h, ".claude.json")) {
 			out = append(out, h)
 		}
 	}
@@ -316,6 +317,9 @@ func importProfile(dir, name string) (Profile, int, error) {
 	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return Profile{}, 0, errors.New("folder not found")
+	}
+	if !fileExists(filepath.Join(dir, ".claude.json")) {
+		return Profile{}, 0, errors.New("not a Claude account folder")
 	}
 	if name == "" {
 		name = strings.TrimPrefix(filepath.Base(dir), ".claude-")
@@ -385,4 +389,9 @@ func removeProfile(id string) error {
 		}
 	}
 	return errNoProf
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
 }

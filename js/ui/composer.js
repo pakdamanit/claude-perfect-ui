@@ -1,6 +1,7 @@
 // claude-perfect-ui · prompt box (Preact). Text, / commands + skills, images, ↑ history,
 // model + effort switch. the server types everything into the session's iTerm2 terminal.
 import { html, useStore, useState, useEffect, useRef, useLayoutEffect, t, Icon } from './lib.js';
+import { ProfileChip, RunErrorStrip, pickedProfile } from './profiles.js';
 
 const I = {
   compact: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
@@ -69,6 +70,7 @@ const SEND_ERR = {
   open_elsewhere: 'This session is open in another terminal app. Send from there, or close it to send from here.',
   bg_busy: 'Still answering your last message in the background. Wait for it to finish.',
   no_claude: 'Could not find the claude command on this computer.',
+  'unknown profile': 'That account is no longer in the list. Pick another one.',
   'bad token': 'The viewer server restarted. Reload the page (⌘R).',
 };
 const HINT = 'Enter to send · Shift+Enter new line · / commands · @ files · ↑ history · Shift+Tab mode';
@@ -421,13 +423,13 @@ export function Composer(){
     };
     try {
       const r = await fetch('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': (await getToken()) || '' },
-        body: JSON.stringify({ sid, text: body, images: sentImgs.map(i => ({ data: i.data })) }) });
+        body: JSON.stringify({ sid, text: body, images: sentImgs.map(i => ({ data: i.data })), profile: pickedProfile(sid) }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok){
         setPend(p => p && { ...p, st: j.queued ? 'queued' : 'ok' }); pendT.current = setTimeout(() => setPend(null), 1800);
         if (body && memo[sid]) memo[sid].hist = [body, ...memo[sid].hist.filter(h => h !== body)];
         if (j.queued) loadQueue(sid);
-        status(j.queued ? 'Queued — it is sent when Claude finishes the current answer' : j.background ? 'Sent ✓ — running in the background' : 'Sent ✓', 'ok'); window.playSound && window.playSound('sent'); goLatest(); setBusy(false); return true;
+        status(j.switching ? 'Switching the terminal tab to the other account, then sending…' : j.queued ? 'Queued — it is sent when Claude finishes the current answer' : j.background ? 'Sent ✓ — running in the background' : 'Sent ✓', 'ok'); window.playSound && window.playSound('sent'); goLatest(); setBusy(false); return true;
       } else if (j.error === 'bad token' && !retried){ token = null; return send(raw, true); }   // server restarted: get the new token, try once more
       else { if (j.error === 'bad token') token = null; const m = SEND_ERR[j.error] || 'Could not send: ' + (j.error || r.status); status(m, 'err'); fail(m); }
     } catch (e) { status('Could not reach the viewer server.', 'err'); fail('Could not reach the viewer server.'); }
@@ -502,6 +504,7 @@ export function Composer(){
           <button class="cq-x" aria-label=${t('Remove from queue')} data-tip=${t('Remove from queue')} onClick=${() => unqueue(i)}><${Icon} d=${I.x} size=${12} sw=${2.6}/></button>
         </div>`)}
       </div>`}
+      <${RunErrorStrip} sid=${current} onResend=${() => { const h = memo[current] && memo[current].hist[0]; if (h) send(h); }}/>
       <div class="cmp-box" onMouseDown=${e => { if (e.target === e.currentTarget){ e.preventDefault(); ta.current.focus(); } }}>
         ${imgs.length > 0 && html`<div class="cmp-imgs">${imgs.map((im, i) => html`
           <div class="cmp-thumb"><img src=${im.data} alt=${im.name}/>
@@ -539,6 +542,7 @@ export function Composer(){
             ${menu === 'mode' && html`<${PickMenu} title="Permission mode" note=${mode.terminal ? 'Pressed as Shift+Tab in the terminal.' : 'Used from your next message.'}
               opts=${mode.terminal ? MODES.filter(m => m[0] !== 'dontAsk') : MODES} cur=${mode.mode} onPick=${v => { closeMenu(true); pickMode(v); }} onClose=${closeMenu}/>`}
           </div>`}
+          <${ProfileChip} sid=${current}/>
           <span class="cmp-sp"></span>
           ${working && !text.trim() && !imgs.length
             ? html`<button class="cmp-send cmp-stop" aria-label=${t('Stop')} data-tip=${t('Stop Claude (Esc)')} onClick=${stopTurn}>
