@@ -1534,6 +1534,7 @@ body.side-rail #side .tg-new{ display:none; }
 
 /* ---------- plan usage gauge (js/ui/usage.js) ---------- */
 .ug-wrap{ position:relative; flex:none; }
+@media (min-width:761px){ header.top .ug-wrap{ order:5; margin-top:8px; } }   /* top right, just before Settings (same order; comes first in the page) */
 .ug-btn{ display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 10px; border-radius:9px; border:1px solid var(--line-2);
   background:var(--surface-2); color:var(--text-2); font:600 12px/1 var(--font-mono, ui-monospace), monospace; cursor:pointer; --ug:var(--ok, #3fb950); }
 .ug-btn:hover{ border-color:var(--accent-line); color:var(--text); }
