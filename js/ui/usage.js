@@ -86,8 +86,10 @@ function runsOut(w){
   return at < w.resets_at ? at : 0;
 }
 const live = u => (u && u.windows || []).filter(w => !w.expired);
-// the window closest to running out drives the gauge
+// the fullest window (fallback when there is no session number)
 const tightest = u => live(u).reduce((a, w) => (!a || w.used > a.used ? w : a), null);
+// what the gauge and the account headers show: the 5-hour session; the weekly only when no session number
+const shown = u => live(u).find(w => w.key === 'five_hour') || tightest(u);
 const short = w => w.key === 'five_hour' ? t('5h') : w.key === 'seven_day' ? t('7d') : w.label;
 const title = w => w.key === 'five_hour' ? t('Session usage') : t(w.label);
 
@@ -137,7 +139,7 @@ function Extra({ e }){
 
 // another account (profile): its own plan limits, compact
 function Account({ a, color }){
-  const ws = live(a), w = tightest(a);
+  const ws = live(a), w = shown(a);
   const [open, setOpen] = useState(() => openSet().has(a.id));
   const toggle = () => {
     const s = openSet(); open ? s.delete(a.id) : s.add(a.id);
@@ -221,7 +223,7 @@ export function UsageGauge(){
     const ro = new ResizeObserver(() => hdr.style.setProperty('--hdr-h', hdr.offsetHeight + 'px')); ro.observe(hdr);
     return () => ro.disconnect();
   }, []);
-  const { cur: u, curName } = split(Store.get('usage'), Store.get('acct')), w = tightest(u);
+  const { cur: u, curName } = split(Store.get('usage'), Store.get('acct')), w = shown(u);
   const used = w ? Math.min(100, w.used) : null, fast = w && w.ahead >= 3;
   const tip = w
     ? (curName ? curName + ' — ' : '') + title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
