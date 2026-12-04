@@ -94,6 +94,31 @@ on run argv
 end run
 `
 
+// terminalSendScript types text + Enter into the Terminal.app tab that owns a tty. "do script …
+// in <tab>" writes it as input followed by Return; bracketed paste keeps newlines from sending
+// early. Image paths go in the same paste, before the text (each "do script" ends with Return).
+const terminalSendScript = `
+on run argv
+  set theTty to item 1 of argv
+  set theText to item 2 of argv
+  set esc to ASCII character 27
+  if application id "com.apple.Terminal" is not running then return "notfound"
+  tell application id "com.apple.Terminal"
+    repeat with w in windows
+      try
+        repeat with t in tabs of w
+          if tty of t is theTty then
+            do script (esc & "[200~" & theText & esc & "[201~") in t
+            return "ok"
+          end if
+        end repeat
+      end try
+    end repeat
+  end tell
+  return "notfound"
+end run
+`
+
 // typeScript types one line + Enter into the iTerm2 session on a tty (the shell, after claude quit).
 const typeScript = `
 on run argv
@@ -703,10 +728,14 @@ func sendPrompt(sid, text string, images []any, profile string) (int, map[string
 		}
 		return 200, map[string]any{"ok": true, "background": true}
 	}
-	if !itermInstalled() {
-		return 409, map[string]any{"error": "open_elsewhere"}
+	// the tab can be in iTerm2 or in Apple's Terminal (both may be installed): try iTerm2, then Terminal
+	out, er, err := "notfound", "", error(nil)
+	if itermInstalled() {
+		out, er, err = osascript(itermScript, 20*time.Second, append([]string{tty, text}, paths...)...)
 	}
-	out, er, err := osascript(itermScript, 20*time.Second, append([]string{tty, text}, paths...)...)
+	if out == "notfound" {
+		out, er, err = osascript(terminalSendScript, 20*time.Second, tty, terminalPaste(text, paths))
+	}
 	switch {
 	case out == "ok":
 		return 200, map[string]any{"ok": true}
@@ -855,4 +884,13 @@ func restartInTab(sid string, prof Profile) (int, map[string]any) {
 		return 200, map[string]any{"ok": true, "how": "reopened"}
 	}
 	return 500, map[string]any{"error": "could not restart"}
+}
+
+// terminalPaste: image paths, then the text, as one paste (Claude Code turns pasted image paths into
+// [Image #n]); Terminal.app cannot paste them one by one without sending each with Return.
+func terminalPaste(text string, paths []string) string {
+	if len(paths) == 0 {
+		return text
+	}
+	return strings.TrimSpace(strings.Join(paths, " ") + " " + text)
 }
