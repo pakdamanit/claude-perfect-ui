@@ -156,6 +156,8 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, sessionPermission(q.Get("sid"), false))
 	case "/profiles":
 		writeJSON(w, 200, profilesList(q.Get("status") == "1"))
+	case "/session-profile":
+		writeJSON(w, 200, sessionProfileInfo(q.Get("sid")))
 	default:
 		s.static(w, r)
 	}
@@ -219,7 +221,7 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 		code, res := openIn(str(body["cwd"]), str(body["app"]), sid)
 		writeJSON(w, code, res)
 	case "/launch":
-		if ok, info := launch(str(body["cwd"]), sid, truthy(body["bg"]), truthy(body["fork"])); ok {
+		if ok, info := launch(str(body["cwd"]), sid, truthy(body["bg"]), truthy(body["fork"]), str(body["profile"])); ok {
 			writeJSON(w, 200, map[string]any{"ok": true, "how": info})
 		} else {
 			writeJSON(w, 400, map[string]any{"error": info})
@@ -244,7 +246,7 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 			}
 			writeJSON(w, 200, map[string]any{"ok": stopTurn(sid)})
 		case truthy(body["new"]):
-			code, res := newSession(str(body["cwd"]), str(body["text"]), arr(body["images"]))
+			code, res := newSession(str(body["cwd"]), str(body["text"]), arr(body["images"]), str(body["profile"]))
 			writeJSON(w, code, res)
 		case truthy(body["mode"]):
 			code, res := setMode(sid, str(body["mode"]))
@@ -271,7 +273,7 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, 400, map[string]any{"error": "too many images (max 8)"})
 				return
 			}
-			code, res := sendPrompt(sid, str(body["text"]), imgs)
+			code, res := sendPrompt(sid, str(body["text"]), imgs, str(body["profile"]))
 			writeJSON(w, code, res)
 		}
 	}
