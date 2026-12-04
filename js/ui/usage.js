@@ -182,14 +182,12 @@ export function UsageGauge(){
   }, []);
   const u = Store.get('usage'), w = tightest(u);
   const used = w ? Math.min(100, w.used) : null, fast = w && w.ahead >= 3;
-  // other accounts: their fullest window, in their own color, under the main gauge
-  const others = ((u && u.accounts) || []).map((a, i) => ({ a, w: tightest(a), color: acctColor(i) })).filter(o => o.w);
   const tip = w
     ? title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
-      + others.map(o => ' · ' + (o.a.name || o.a.id) + ': ' + pct(o.w.used)).join('') + ' — ' + t('click for details')
+      + ' — ' + t('click for details')
     : t('Plan usage');
   return html`<div class="ug-wrap" ref=${ref}>
-    <button class=${'ug-btn tip-r' + (others.length ? ' has-minis' : '') + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
+    <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
@@ -199,9 +197,6 @@ export function UsageGauge(){
         ${w && w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + w.elapsed + '%'}></i>`}
       </span>
       <span class="ug-num">${used === null ? '—' : html`<b>${pct(used)}</b> <small>${t('used')}</small>`}</span>
-      ${others.length ? html`<span class="ug-minis">${others.map(o => html`<span class="ug-mini" style=${'--acct:' + o.color}>
-        <${Icon} d=${FUEL} size=${10}/><span class="ug-mtank"><i style=${'width:' + Math.min(100, o.w.used) + '%'}></i></span>
-        <span class="ug-mnum">${pct(o.w.used)}</span></span>`)}</span>` : null}
     </button>
     ${open && html`<${Panel} u=${u}/>`}
   </div>`;

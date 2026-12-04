@@ -1601,14 +1601,6 @@ header.top.hide .ug-btn{ background:var(--surface); box-shadow:0 6px 20px -8px v
 .ug-chev{ flex:none; color:var(--dim); transition:transform .15s; } .ug-ahead[aria-expanded="true"] .ug-chev{ transform:rotate(180deg); }
 .ug-acct .ug-bar .ug-fill{ background:var(--acct); } .ug-acct .ug-pct{ color:var(--acct); }
 .ug-aupd{ padding:0 6px; margin:0; }
-/* other accounts under the main gauge: one thin row each, in the account's color */
-.ug-btn.has-minis{ height:auto; min-height:30px; padding-block:4px; flex-wrap:wrap; row-gap:2px; max-width:260px; }
-.ug-minis{ flex-basis:100%; display:flex; flex-direction:column; gap:2px; }
-.ug-mini{ display:flex; align-items:center; gap:6px; font-size:10px; color:var(--muted); }
-.ug-mini svg{ color:var(--acct); flex:none; }
-.ug-mtank{ position:relative; flex:1; height:4px; border-radius:2px; background:var(--surface-3); }
-.ug-mtank i{ position:absolute; inset-block:0; inset-inline-start:0; border-radius:2px; background:var(--acct); }
-.ug-mnum{ min-width:30px; text-align:end; font-variant-numeric:tabular-nums; color:var(--text-2); }
 .ug-empty{ margin:0; font-size:12.5px; color:var(--muted); line-height:1.6; }
 .ug-foot{ display:flex; flex-direction:column; gap:6px; padding:0 4px; font-size:11px; color:var(--dim); line-height:1.55; }
 .ug-key{ display:flex; align-items:flex-start; gap:10px; } .ug-bar.demo{ flex:none; width:44px; margin-top:6px; }
