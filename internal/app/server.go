@@ -143,7 +143,8 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 	case "/files":
 		writeJSON(w, 200, map[string]any{"items": listFiles(q.Get("sid"), q.Get("q"))})
 	case "/queue":
-		writeJSON(w, 200, map[string]any{"items": bgQueueList(q.Get("sid"))})
+		// the viewer's own queue (background turns), then messages waiting in the terminal
+		writeJSON(w, 200, map[string]any{"items": append(bgQueueList(q.Get("sid")), terminalQueue(q.Get("sid"))...)})
 	case "/token":
 		writeJSON(w, 200, map[string]any{"token": s.token})
 	case "/open-apps":

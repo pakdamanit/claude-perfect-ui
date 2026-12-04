@@ -4,6 +4,8 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'Claude reads them when it is ready':['Claude وقتی آماده شد آن‌ها را می‌خواند','سيقرؤها Claude عندما يكون جاهزًا'],
+  'terminal':['ترمینال','الطرفية'], 'Typed in the terminal. Edit or remove it there.':['در ترمینال نوشته شده؛ آنجا ویرایش یا حذفش کنید.','كُتبت في الطرفية؛ عدّلها أو احذفها هناك.'],
   'Follow':['دنبال‌کردن','متابعة'], 'Last reply':['پاسخ آخر','آخر رد'], 'Total out':['کل خروجی','إجمالي الناتج'], 'Context':['کانتکست','السياق'],
   'Settings':['تنظیمات','الإعدادات'], 'Saved in this browser':['در همین مرورگر ذخیره می‌شود','محفوظة في هذا المتصفح'],
   'Language':['زبان','اللغة'], 'Menus, labels and tooltips':['منوها، برچسب‌ها و راهنماها','القوائم والتسميات والتلميحات'],
