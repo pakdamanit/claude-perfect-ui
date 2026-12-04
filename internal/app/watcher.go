@@ -66,7 +66,8 @@ type sessStats struct {
 	title, cwd, phase string
 	model             string
 	busy              int
-	since             int64
+	since             int64 // when the turn started
+	psince            int64 // when the current phase (a tool call, thinking, writing) started
 }
 
 var (
@@ -136,6 +137,7 @@ func stats(path, key string) *sessStats {
 			// /compact writes nothing until it is done: mark it from the queued command
 			if str(ev["operation"]) == "enqueue" && strings.HasPrefix(strings.TrimSpace(str(ev["content"])), "/compact") {
 				st.busy, st.phase, st.since = 1, "compacting", epochOf(ev)
+				st.psince = st.since
 			}
 			continue
 		}
@@ -180,6 +182,7 @@ func stats(path, key string) *sessStats {
 			if human && isPrompt {
 				st.resp = map[string]int64{} // a new response starts here
 				st.busy, st.phase, st.since = 1, "thinking", epochOf(ev)
+				st.psince = st.since
 			}
 			interrupted := false
 			for _, x := range loc {
@@ -190,7 +193,7 @@ func stats(path, key string) *sessStats {
 			if interrupted {
 				st.busy, st.phase = 0, "" // Esc ends the turn without turn_duration
 			} else if st.busy == 1 && !isStr && hasBlock(content, "tool_result") {
-				st.phase = "thinking" // tool finished, model reads the result
+				st.phase, st.psince = "thinking", epochOf(ev) // tool finished, model reads the result
 			}
 		case t == "system" && (str(ev["subtype"]) == "turn_duration" || str(ev["subtype"]) == "stop_hook_summary"):
 			st.busy, st.phase = 0, "" // the turn is over
@@ -217,14 +220,18 @@ func stats(path, key string) *sessStats {
 				}
 				if st.busy == 1 && len(blocks) > 0 {
 					last := mp(blocks[len(blocks)-1])
+					ph := "thinking"
 					switch str(last["type"]) {
 					case "tool_use":
-						st.phase = "tool:" + clean(last["name"])
+						ph = "tool:" + clean(last["name"])
 					case "text":
-						st.phase = "writing"
-					default:
-						st.phase = "thinking"
+						ph = "writing"
 					}
+					// a new tool call restarts the phase clock even when it is the same tool again
+					if ph != st.phase || strings.HasPrefix(ph, "tool:") {
+						st.psince = epochOf(ev)
+					}
+					st.phase = ph
 				}
 			}
 		}
@@ -424,7 +431,7 @@ func syncAgents(path, sid string, maxLines int) (int, int, int64, bool) {
 		rows = append(rows, strings.Join([]string{aid, desc, clean(meta["agentType"]),
 			clean(meta["pickedEffortModel"]), strconv.FormatInt(mt, 10), strconv.Itoa(fin),
 			strconv.FormatInt(st.tok, 10), strconv.FormatInt(st.tools, 10), clean(meta["toolUseId"]),
-			phase, strconv.FormatInt(st.since, 10)}, "\t"))
+			phase, strconv.FormatInt(st.since, 10), strconv.FormatInt(st.psince, 10)}, "\t"))
 	}
 	text := strings.Join(rows, "\n")
 	if len(rows) > 0 {
@@ -678,7 +685,7 @@ func indexRowFor(tp, sid string, st *sessStats, nag, nrun int, mt int64, busy, p
 	return strings.Join([]string{sid, clean(projectLabel(tp, st)), strconv.FormatInt(mt, 10),
 		strconv.FormatInt(st.tok, 10), strconv.FormatInt(st.last, 10), strconv.FormatInt(st.ctx, 10),
 		strconv.Itoa(nag), strconv.Itoa(nrun), clean(st.title), clean(realCwd(st.cwd)),
-		busy, phase, strconv.FormatInt(st.since, 10), clean(st.model), openFlag}, "\t")
+		busy, phase, strconv.FormatInt(st.since, 10), clean(st.model), openFlag, strconv.FormatInt(st.psince, 10)}, "\t")
 }
 
 // ---------- the session list keeps every session (no time limit) ----------

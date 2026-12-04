@@ -30,13 +30,14 @@ export function Working(){
   // main conversation: the session's own state; a subagent: that agent's row (running = still writing its file)
   const aid = view && view.startsWith(current + '.agent-') ? view.slice(current.length + 7) : '';
   const a = aid && (agents[current] || []).find(r => r.aid === aid);
-  const s = aid ? (a && a.running ? { busy: true, phase: a.phase, since: a.since } : null) : sessions.find(x => x.sid === current);
+  const s = aid ? (a && a.running ? { busy: true, phase: a.phase, since: a.since, psince: a.psince } : null) : sessions.find(x => x.sid === current);
   if (!(s && s.busy && (aid || view === current) && cache[view] && cache[view].raw !== null)) return null;
   const ph = s.phase || 'thinking', tool = ph.startsWith('tool:') ? ph.slice(5) : '';
   return html`<div class="working" dir=${lang === 'en' ? 'ltr' : 'rtl'} aria-live="polite">
     <span class="wk-orb" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="wk-lbl">${tool ? t('Running') + ' ' + tool + '…' : t(PHASE[ph] || 'Thinking…')}</span>
-    ${s.since ? html`<span class="wk-time">${elapsed(Date.now() / 1000 - s.since)}</span>` : null}
+    ${tool && s.psince ? html`<span class="wk-time" data-tip=${t('How long this command has been running')}>${elapsed(Date.now() / 1000 - s.psince)}</span>` : null}
+    ${s.since ? html`<span class=${'wk-time' + (tool && s.psince ? ' wk-total' : '')} data-tip=${t('Since your message')}>${tool && s.psince ? t('total') + ' ' : ''}${elapsed(Date.now() / 1000 - s.since)}</span>` : null}
     ${!tool && html`<div class="wk-sk"><div class="sk sk-line" style="width:82%"></div><div class="sk sk-line" style="width:64%"></div></div>`}
   </div>`;
 }

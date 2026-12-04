@@ -7,8 +7,8 @@ async function fetchText(path){
 async function loadIndex(){
   const txt=await fetchText('sessions/index.tsv'); if (txt===null) return;
   sessions=txt.trim().split('\n').filter(Boolean).map(l=>{
-    const [sid,label,mtime,tok,last,ctx,nag,nrun,title,cwd,busy,phase,since,model,open]=l.split('\t');
-    return { sid, label:label||sid.slice(0,8), mtime:+mtime||0, tok:+tok||0, last:+last||0, ctx:+ctx||0, nag:+nag||0, nrun:+nrun||0, title:title||'', cwd:cwd||'', busy:busy==='1', phase:phase||'', since:+since||0, model:model||'', open:open!=='0' };
+    const [sid,label,mtime,tok,last,ctx,nag,nrun,title,cwd,busy,phase,since,model,open,psince]=l.split('\t');
+    return { sid, label:label||sid.slice(0,8), mtime:+mtime||0, tok:+tok||0, last:+last||0, ctx:+ctx||0, nag:+nag||0, nrun:+nrun||0, title:title||'', cwd:cwd||'', busy:busy==='1', phase:phase||'', since:+since||0, model:model||'', open:open!=='0', psince:+psince||0 };
   }).sort((a,b)=>b.mtime-a.mtime);
   if (!current && sessions.length) switchTo(sessions[0].sid);
   // The index is rewritten every cycle; a watcher restart or a half-written file can miss the open
@@ -29,8 +29,8 @@ async function loadAgents(){
   (loadAgents.last ||= {})[current] = txt;
   if (changed) setTimeout(()=>{ if (cache[view]) renderWindow(view); }, 0);   // Open buttons / status dots
   agents[current]=txt.trim().split('\n').filter(Boolean).map(l=>{
-    const [aid,desc,type,model,mtime,fin,tok,tools,tid,phase,since]=l.split('\t');
-    return { aid, desc, type, model, mtime:+mtime, fin:fin==='1', tok:+tok||0, tools:+tools||0, tid, running:fin!=='1' && now-(+mtime)<60, phase:phase||'', since:+since||0 };
+    const [aid,desc,type,model,mtime,fin,tok,tools,tid,phase,since,psince]=l.split('\t');
+    return { aid, desc, type, model, mtime:+mtime, fin:fin==='1', tok:+tok||0, tools:+tools||0, tid, running:fin!=='1' && now-(+mtime)<60, phase:phase||'', since:+since||0, psince:+psince||0 };
   });
 }
 async function loadCurrent(){
