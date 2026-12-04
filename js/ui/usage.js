@@ -100,6 +100,18 @@ function Extra({ e }){
     <span>${e.enabled ? t('on') : t('off')}${!e.enabled && why ? ' · ' + why : ''}${lim ? ' · ' + used + ' / ' + lim : ''}</span></div>`;
 }
 
+// another account (profile): its own plan limits, compact
+function Account({ a }){
+  const ws = live(a);
+  const why = a.report_error ? (/log ?in|auth|credential|401/i.test(a.report_error) ? t('Not signed in') : a.report_error) : '';
+  return html`<div class="ug-acct">
+    <div class="ug-ahead"><b>${a.name || a.id}</b>${a.plan && html`<span class="ug-plan">${a.plan.charAt(0).toUpperCase() + a.plan.slice(1)}</span>`}
+      ${a.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(a.updated)}</span>`}</div>
+    ${ws.length ? ws.map(w => html`<${Row} w=${w}/>`)
+      : html`<p class="ug-empty">${why || (a.loading ? t('Loading…') : t('No usage yet for this account.'))}</p>`}
+  </div>`;
+}
+
 function Panel({ u }){
   const box = useRef(null);
   useEffect(() => {
@@ -112,13 +124,15 @@ function Panel({ u }){
   const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
   return html`<div class="ug-pop" ref=${box} role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
-    <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
+    <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.accounts && u.accounts.length ? html`<span class="ug-tag">${t('Main')}</span>` : null}${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
       ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}</div>
     ${ws.length ? html`
       ${ws.filter(w => !w.key.startsWith('model:')).map(w => html`<${Row} w=${w} note=${w.key === 'seven_day' && !models.length ? noModels : ''}/>`)}
       ${models.map(w => html`<${Row} w=${w}/>`)}
       <${Breakdown} rows=${u.breakdown}/>
-      <${Extra} e=${u.extra}/>`
+      <${Extra} e=${u.extra}/>
+      ${u.accounts && u.accounts.length ? html`<div class="ug-sec">${t('Other accounts')}</div>
+        ${u.accounts.map(a => html`<${Account} a=${a}/>`)}` : null}`
       : html`<p class="ug-empty">${u && u.statusline === 'off' && !u.plan
         ? t('Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.')
         : t('No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).')}</p>`}

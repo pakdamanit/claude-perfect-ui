@@ -61,58 +61,106 @@ func StatusLine(in io.Reader, out io.Writer) {
 	fmt.Fprint(out, statusSummary(usageInfo()))
 }
 
+// saveUsage keeps the status line's numbers per account: Claude Code runs the status line with
+// the session's CLAUDE_CONFIG_DIR, and every account shares settings.json (so the status line).
 func saveUsage(rl map[string]any, sid string) {
 	b, err := json.Marshal(map[string]any{"rate_limits": rl, "updated": time.Now().Unix(), "session": sid})
 	if err != nil {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(UsageFile), 0o755)
-	tmp := UsageFile + ".tmp"
+	file := usageFileFor(profileIDForDir(os.Getenv("CLAUDE_CONFIG_DIR")))
+	_ = os.MkdirAll(filepath.Dir(file), 0o755)
+	tmp := file + ".tmp"
 	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, UsageFile)
+		_ = os.Rename(tmp, file)
 	}
+}
+
+// usageFileFor: where the status line numbers of an account are kept (main: usage.json).
+func usageFileFor(id string) string {
+	if id == "" || id == mainProfileID || !profileIDRx.MatchString(id) {
+		return UsageFile
+	}
+	return strings.TrimSuffix(UsageFile, ".json") + "-" + id + ".json"
+}
+
+// profileIDForDir: the account whose config folder is dir ("" or ~/.claude: main).
+func profileIDForDir(dir string) string {
+	if dir == "" {
+		return mainProfileID
+	}
+	clean := filepath.Clean(dir)
+	for _, p := range loadProfiles() {
+		if p.Dir != "" && filepath.Clean(p.Dir) == clean {
+			return p.ID
+		}
+	}
+	return mainProfileID
 }
 
 // usageInfo: the saved windows with pace. used and elapsed are percents of the window;
 // ahead > 0 means used faster than the window passes (you may run out before it resets).
 func usageInfo() map[string]any {
-	res := map[string]any{"windows": []any{}, "updated": 0, "statusline": statusLineState()}
+	res := planUsage(mainProfileID)
+	res["statusline"] = statusLineState()
+	// the other accounts, each with its own windows (plan limits are per account)
+	var accounts []any
+	for _, p := range loadProfiles() {
+		if p.ID == mainProfileID {
+			continue
+		}
+		a := planUsage(p.ID)
+		a["id"], a["name"] = p.ID, p.Name
+		accounts = append(accounts, a)
+	}
+	if accounts != nil {
+		res["accounts"] = accounts
+	}
+	return res
+}
+
+// planUsage: one account's windows (with pace) and report extras, from its status line file and
+// its last usage report; the newer numbers win.
+func planUsage(id string) map[string]any {
+	res := map[string]any{"windows": []any{}, "updated": 0}
 	var f struct {
 		RateLimits map[string]any `json:"rate_limits"`
 		Updated    int64          `json:"updated"`
 	}
-	if b, err := os.ReadFile(UsageFile); err == nil {
+	if b, err := os.ReadFile(usageFileFor(id)); err == nil {
 		_ = json.Unmarshal(b, &f)
 	}
 	if f.RateLimits == nil {
 		f.RateLimits = map[string]any{}
 	}
-	// the full report from Claude Code (usagefetch.go): newer numbers win, per-model rows are added
-	planMu.Lock()
-	detail, detailAt, detailErr := usageDetail, usageAt, usageErr
-	planMu.Unlock()
-	if detail != nil {
-		for k, v := range detailWindows(mp(detail["rate_limits"])) {
-			if _, have := f.RateLimits[k]; !have || detailAt.Unix() > f.Updated {
+	st := planSnapshot(id)
+	if st.detail != nil {
+		for k, v := range detailWindows(mp(st.detail["rate_limits"])) {
+			if _, have := f.RateLimits[k]; !have || st.at.Unix() > f.Updated {
 				f.RateLimits[k] = v
 			}
 		}
-		if detailAt.Unix() > f.Updated {
-			f.Updated = detailAt.Unix()
+		if st.at.Unix() > f.Updated {
+			f.Updated = st.at.Unix()
 		}
-		for k, v := range usageExtras(detail) {
+		for k, v := range usageExtras(st.detail) {
 			res[k] = v
 		}
 	}
-	if detailErr != "" {
-		res["report_error"] = detailErr
+	if st.err != "" {
+		res["report_error"] = st.err
 	}
-	if len(f.RateLimits) == 0 {
-		return res
+	if st.running && st.detail == nil {
+		res["loading"] = true
 	}
-	now := float64(time.Now().Unix())
+	res["windows"], res["updated"] = usageRows(f.RateLimits, float64(time.Now().Unix())), f.Updated
+	return res
+}
+
+// usageRows: rate-limit windows as rows for the page, with pace, in display order.
+func usageRows(rls map[string]any, now float64) []any {
 	var ws []map[string]any
-	for k, v := range f.RateLimits {
+	for k, v := range rls {
 		w := mp(v)
 		used, ok := w["used_percentage"].(float64)
 		if w == nil || !ok {
@@ -143,8 +191,7 @@ func usageInfo() map[string]any {
 	for i, w := range ws {
 		list[i] = w
 	}
-	res["windows"], res["updated"] = list, f.Updated
-	return res
+	return list
 }
 
 func round1(f float64) float64 { return math.Round(f*10) / 10 }

@@ -17,7 +17,8 @@ import (
 // control request (stream-json) with the whole report; with skip_behaviors it only reads the plan
 // limits ("for callers that need only the plan rate limits, such as a usage meter"). Claude Code
 // signs in itself: the viewer never reads a token. Asked at most every 5 minutes while a page
-// polls /usage, or every minute when the details panel is open.
+// polls /usage, or every minute when the details panel is open. Every account (profile) is asked
+// under its own CLAUDE_CONFIG_DIR, so each shows its own plan limits.
 
 const (
 	usageEvery     = 5 * time.Minute
@@ -25,38 +26,64 @@ const (
 	usageTimeout   = 40 * time.Second
 )
 
+// planState: the last usage report of one account.
+type planState struct {
+	detail  map[string]any // rate_limits + plan, as Claude Code returned them
+	at      time.Time      // when detail was read
+	tried   time.Time
+	running bool
+	err     string
+}
+
 var (
-	planMu       sync.Mutex
-	usageDetail  map[string]any // rate_limits + subscription_type, as Claude Code returned them
-	usageAt      time.Time      // when usageDetail was read
-	usageTried   time.Time
-	usageRunning bool
-	usageErr     string
+	planMu sync.Mutex
+	plans  = map[string]*planState{} // by profile id ("main" = ~/.claude)
 )
 
-// refreshUsage starts a background read when the last one is older than maxAge.
-func refreshUsage(maxAge time.Duration) {
+// planSnapshot: a copy of one account's report state (zero value when never read).
+func planSnapshot(id string) planState {
 	planMu.Lock()
-	if usageRunning || time.Since(usageTried) < maxAge {
+	defer planMu.Unlock()
+	if st := plans[id]; st != nil {
+		return *st
+	}
+	return planState{}
+}
+
+// refreshUsage starts a background read for every account whose last one is older than maxAge.
+func refreshUsage(maxAge time.Duration) {
+	for _, p := range loadProfiles() {
+		refreshPlan(p, maxAge)
+	}
+}
+
+func refreshPlan(p Profile, maxAge time.Duration) {
+	planMu.Lock()
+	st := plans[p.ID]
+	if st == nil {
+		st = &planState{}
+		plans[p.ID] = st
+	}
+	if st.running || time.Since(st.tried) < maxAge {
 		planMu.Unlock()
 		return
 	}
-	usageRunning, usageTried = true, time.Now()
+	st.running, st.tried = true, time.Now()
 	planMu.Unlock()
 	go func() {
-		d, err := fetchUsageReport()
+		d, err := fetchUsageReport(p)
 		planMu.Lock()
 		defer planMu.Unlock()
-		usageRunning = false
+		st.running = false
 		if err != nil {
-			usageErr = runeCut(err.Error(), 160)
+			st.err = runeCut(err.Error(), 160)
 			return
 		}
-		usageDetail, usageAt, usageErr = d, time.Now(), ""
+		st.detail, st.at, st.err = d, time.Now(), ""
 	}()
 }
 
-func fetchUsageReport() (map[string]any, error) {
+func fetchUsageReport(p Profile) (map[string]any, error) {
 	bin := claudeBin()
 	if bin == "" {
 		return nil, errors.New("claude not found")
@@ -65,7 +92,7 @@ func fetchUsageReport() (map[string]any, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--verbose", "--no-session-persistence")
-	cmd.Dir = os.TempDir()
+	cmd.Dir, cmd.Env = os.TempDir(), claudeEnv(bin, p)
 	cmd.Stdin = strings.NewReader(`{"type":"control_request","request_id":"cpu-usage","request":{"subtype":"get_usage","skip_behaviors":true}}` + "\n")
 	out, err := cmd.StdoutPipe()
 	if err != nil {

@@ -105,3 +105,12 @@ func TestParseUsageReport(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestUsageFileFor(t *testing.T) {
+	if usageFileFor("main") != UsageFile || usageFileFor("") != UsageFile || usageFileFor("../x") != UsageFile {
+		t.Fatal("main and bad ids use usage.json")
+	}
+	if got := usageFileFor("work"); got != strings.TrimSuffix(UsageFile, ".json")+"-work.json" {
+		t.Fatal(got)
+	}
+}

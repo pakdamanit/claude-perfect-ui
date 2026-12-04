@@ -4,6 +4,8 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'Other accounts':['حساب‌های دیگر','حسابات أخرى'], 'Not signed in':['وارد نشده','لم يتم تسجيل الدخول'],
+  'No usage yet for this account.':['هنوز مصرفی برای این حساب ثبت نشده.','لا يوجد استخدام لهذا الحساب بعد.'],
   '5h':['۵ساعت','٥س'], '7d':['۷روز','٧أيام'], 'click for details':['برای جزئیات کلیک کنید','انقر للتفاصيل'],
   'This week by app':['مصرف این هفته به تفکیک برنامه','استخدام هذا الأسبوع حسب التطبيق'], 'Share of your weekly usage':['سهم از مصرف هفتگی شما','حصة من استخدامك الأسبوعي'],
   'Claude Code':['Claude Code','Claude Code'], 'Chats':['چت‌ها','المحادثات'], 'Cowork':['Cowork','Cowork'], 'Other':['سایر','أخرى'],
