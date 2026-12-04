@@ -133,10 +133,12 @@ function Panel({ u }){
   const box = useRef(null);
   useEffect(() => {
     const m = box.current; if (!m) return;
-    m.style.translate = '0';
+    m.style.translate = 'none';
     const r = m.getBoundingClientRect(), pad = 8;
     const dx = r.right > innerWidth - pad ? innerWidth - pad - r.right : r.left < pad ? pad - r.left : 0;
-    m.style.translate = dx + 'px 0';
+    // land on whole pixels: text drawn at a fractional x / y (from the flex layout or the shift) is blurry
+    const fx = Math.round(r.left + dx) - r.left, fy = Math.round(r.top) - r.top;
+    m.style.translate = fx || fy ? fx + 'px ' + fy + 'px' : 'none';
   });
   const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
