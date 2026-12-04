@@ -42,9 +42,7 @@ Profile list: `~/.claude/claude-perfect-ui/profiles.json`
 
 Email / login state is never stored; read live with `claude auth status --json`.
 
-**Import old dirs** (e.g. `~/.claude-account1`): move its `projects/*` sessions into
-`~/.claude/projects` (never overwrite), rename the old folder to `projects.bak`, create the
-symlinks, add it as a profile. Login untouched. Nothing deleted.
+**Import old dirs:** built first, then removed (2026-12-05): it only fit one machine.
 
 Last profile used per session is saved in `sessmeta`; the composer dropdown defaults to it.
 
@@ -75,7 +73,7 @@ Settings → **Profiles**:
 ● Main    user@…      Pro · until 2 Jan   [Logout]
 ● Work    work@…      Max                 [Logout]
 ○ Test    (logged out)                     [Login]
-[+ New profile]   [Import old folder]
+[+ New profile]
 ```
 
 - New profile: enter a name → dir + symlinks created → login starts right away.
@@ -106,7 +104,7 @@ Build in small steps. Each step ships alone and does not break today's single-ac
 | # | Step | Files | Tests |
 |---|---|---|---|
 | 1 | Profile store: load/save `profiles.json`, `main` always present, dir validation | `profiles.go` | unit: missing file → `[main]`; bad id/name rejected; path must stay under `~/.claude-profiles` |
-| 2 | Create profile: make dir + symlinks; Import old dir (move sessions, never overwrite, rename to `projects.bak`) | `profiles.go` | unit in `t.TempDir()` with fake HOME: links point right; existing session not overwritten; nothing deleted |
+| 2 | Create profile: make dir + symlinks | `profiles.go` | unit in `t.TempDir()` with fake HOME: links point right; nothing deleted |
 | 3 | Auth: `status` (parallel, 5 s timeout), `login` (bg run + poll + iTerm fallback), `logout` | `profiles.go`, `server.go` | unit: parse `auth status --json` sample; manual: log in a new profile |
 | 4 | Error detect in `bgAfter`: `not_logged_in` / `usage_limit` from log tail | `terminal.go` | table test with sample log lines |
 | 5 | Send with profile: `startBg`, `newSession`, `launch` add `CLAUDE_CONFIG_DIR`; save last profile in `sessmeta` | `terminal.go`, `sessmeta` | unit: env built right; `main` adds no env var |
@@ -119,7 +117,6 @@ Manual end-to-end check before release:
 2. Send in a background session with profile B → reply appears in the same session.
 3. Same with a session open in iTerm → tab restarts under B, message typed.
 4. Log out B → send → "not logged in" banner → Login works.
-5. Import `~/.claude-account1` → its old sessions show in the list.
 
 Security checks: profile id `^[a-z0-9-]{1,32}$`; no path from the client is used as-is;
 API never returns tokens; Windows/Linux: same code, no `ps eww` (fallback: last saved profile).

@@ -201,7 +201,7 @@ func profilesList(withStatus bool) map[string]any {
 		}
 	}
 	wg.Wait()
-	return map[string]any{"items": items, "importable": importCandidates()}
+	return map[string]any{"items": items}
 }
 
 // profilesPost: POST /profiles {op, id, name, dir}.
@@ -214,12 +214,6 @@ func profilesPost(body map[string]any) (int, map[string]any) {
 			return 400, map[string]any{"error": err.Error()}
 		}
 		return 200, map[string]any{"ok": true, "profile": p}
-	case "import":
-		p, moved, err := importProfile(str(body["dir"]), name)
-		if err != nil {
-			return 400, map[string]any{"error": err.Error(), "moved": moved}
-		}
-		return 200, map[string]any{"ok": true, "profile": p, "moved": moved}
 	case "rename":
 		if err := renameProfile(id, name); err != nil {
 			return 400, map[string]any{"error": err.Error()}

@@ -58,16 +58,16 @@ func TestLoadProfilesDropsBadEntries(t *testing.T) {
 	for _, p := range ps {
 		ids = append(ids, p.ID)
 	}
-	if len(ps) != 3 || ps[1].ID != "work" || ps[2].ID != "old" {
+	if len(ps) != 2 || ps[1].ID != "work" {
 		t.Fatalf("got %v", ids)
 	}
 }
 
 func TestValidProfileDir(t *testing.T) {
 	h := fakeHome(t)
-	ok := []string{h + "/.claude-profiles/a1", h + "/.claude-account2"}
+	ok := []string{h + "/.claude-profiles/a1"}
 	bad := []string{"", "rel/path", h + "/.claude", h + "/.claude-profiles", h + "/.claude-profiles/a/b",
-		h + "/.claude-profiles/../x", h + "/.ssh", h + "/.claude-Bad", "/tmp/.claude-x"}
+		h + "/.claude-profiles/../x", h + "/.ssh", h + "/.claude-account2", h + "/.claude-Bad", "/tmp/.claude-x"}
 	for _, d := range ok {
 		if !validProfileDir(d) {
 			t.Errorf("want ok: %s", d)
@@ -116,57 +116,6 @@ func TestCreateProfileLinksEverything(t *testing.T) {
 	// running it twice on the same dir is safe
 	if err := linkShared(p.Dir); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestImportMovesSessionsWithoutOverwrite(t *testing.T) {
-	h := fakeHome(t)
-	old := filepath.Join(h, ".claude-account1")
-	main := filepath.Join(h, ".claude", "projects", "-x")
-	write(t, filepath.Join(main, "same.jsonl"), "MAIN")
-	write(t, filepath.Join(old, "projects", "-x", "same.jsonl"), "OLD")
-	write(t, filepath.Join(old, "projects", "-x", "new.jsonl"), "NEW")
-	write(t, filepath.Join(old, "projects", "-y", "b.jsonl"), "B")
-	write(t, filepath.Join(old, "settings.json"), `{"old":1}`)
-	const login = `{"oauthAccount":{"emailAddress":"a1@x"}}`
-	write(t, filepath.Join(old, ".claude.json"), login)
-	write(t, filepath.Join(h, ".claude-tmp", "projects", "-z", "z.jsonl"), "Z") // a copy, not an account
-
-	if _, _, err := importProfile(filepath.Join(h, ".claude-tmp"), ""); err == nil {
-		t.Error("non-account folder imported")
-	}
-
-	if c := importCandidates(); len(c) != 1 || c[0].Dir != old || c[0].Name != "account1" || c[0].Email != "a1@x" {
-		t.Fatalf("candidates %v", c)
-	}
-	p, moved, err := importProfile(old, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if moved != 2 || p.Name != "account1" || p.ID != "account1" {
-		t.Fatalf("moved=%d p=%+v", moved, p)
-	}
-	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
-	if read(filepath.Join(main, "same.jsonl")) != "MAIN" {
-		t.Error("main session was overwritten")
-	}
-	if read(filepath.Join(main, "new.jsonl")) != "NEW" || read(filepath.Join(h, ".claude", "projects", "-y", "b.jsonl")) != "B" {
-		t.Error("sessions not moved")
-	}
-	if read(filepath.Join(old, "projects.bak", "-x", "same.jsonl")) != "OLD" {
-		t.Error("skipped session lost")
-	}
-	if read(filepath.Join(old, "settings.json.bak")) != `{"old":1}` {
-		t.Error("old settings lost")
-	}
-	if read(filepath.Join(old, ".claude.json")) != login {
-		t.Error("login touched")
-	}
-	if _, _, err := importProfile(old, ""); err == nil {
-		t.Error("double import accepted")
-	}
-	if len(importCandidates()) != 0 {
-		t.Error("imported dir still a candidate")
 	}
 }
 

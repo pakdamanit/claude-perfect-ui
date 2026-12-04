@@ -1711,10 +1711,6 @@ body.bp-drag .bp-screen{ pointer-events:none; }
 .pf-add{ display:flex; gap:6px; padding:8px; border-radius:12px; border:1px solid var(--primary); }
 .pf-in{ flex:1; min-width:0; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:inherit; font-size:13px; }
 .pf-top .pf-in{ padding:2px 8px; }
-.pf-found{ margin-top:16px; display:flex; flex-direction:column; gap:6px; }
-.pf-sub{ font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--dim); }
-.pf-row.pf-imp{ background:transparent; border-style:dashed; }
-.pf-row.pf-imp b{ color:var(--text-2); font-weight:500; }
 .pf-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--dim); flex-shrink:0; }
 .pf-dot.on{ background:var(--ok); } .pf-dot.off{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--dim); }
 .cmp-menu .pf-opt{ display:flex; align-items:center; gap:8px; }

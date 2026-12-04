@@ -1,5 +1,5 @@
 // claude-perfect-ui · Claude accounts (profiles). Server: internal/app/profiles*.go
-//   ProfilesSection — Settings: list, log in / out, add, import old folders, rename, remove
+//   ProfilesSection — Settings: list, log in / out, add, rename, remove
 //   ProfileChip     — composer: which account sends this session's next message
 //   RunErrorStrip   — composer: "not logged in" / "hit its limit" after a background run failed
 import { html, useStore, useState, useEffect, useRef, t, Icon } from './lib.js';
@@ -37,7 +37,7 @@ function useProfiles(){
 export async function loadProfiles(withStatus){
   const j = await getJSON('/profiles' + (withStatus ? '?status=1' : ''));
   if (!j || !j.items) return;
-  list = j.items; list.importable = j.importable || [];
+  list = j.items;
   if (withStatus) j.items.forEach(p => { if (p.auth) auth[p.id] = p.auth; });
   emit();
 }
@@ -145,12 +145,6 @@ export function ProfilesSection(){
     if (j.error){ setMsg(j.error); return; }
     autoLogin = j.profile && j.profile.id; setName(null); setMsg(''); await loadProfiles(true);
   };
-  const imp = async dir => {
-    const j = await post({ op: 'import', dir });
-    setMsg(j.error ? j.error : tr('Added') + (j.moved ? ' · ' + j.moved + ' ' + tr('sessions moved') : ''));
-    loadProfiles(true);
-  };
-  const found = ps.importable || [];
   return html`<section class="pf-sec"><h4>${t('Claude accounts')}</h4>
     <div class="hint">${t('Pick which account sends each message. History, settings and skills are shared.')}</div>
     <div class="pf-list">
@@ -164,14 +158,6 @@ export function ProfilesSection(){
             <button class="btn ghost" onClick=${() => setName(null)}>${t('Cancel')}</button>
           </div>`}
     </div>
-    ${found.length > 0 && html`<div class="pf-found">
-      <div class="pf-sub">${t('Found on this computer')}</div>
-      ${found.map(d => html`<div class="pf-row pf-imp">
-        <span class="pf-av" aria-hidden="true">${initial(d.name)}</span>
-        <span class="pf-main"><b>${d.name}</b><small dir="ltr">${d.email || t('Not logged in')}</small></span>
-        <span class="pf-acts"><button class="btn" onClick=${() => imp(d.dir)}>${t('Add')}</button></span>
-      </div>`)}
-    </div>`}
     ${msg && html`<div class="hint" role="status">${t(msg)}</div>`}
   </section>`;
 }

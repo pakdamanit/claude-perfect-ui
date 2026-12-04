@@ -50,18 +50,11 @@ func profilesFile() string         { return filepath.Join(Base, "profiles.json")
 func mainProfile() Profile         { return Profile{ID: mainProfileID, Name: "Main", Dir: mainConfigDir()} }
 func validProfileID(s string) bool { return profileIDRx.MatchString(s) }
 
-// validProfileDir: a profile dir is ~/.claude-profiles/<x> or ~/.claude-<x> (old account
-// folders). Nothing else, so a profile can never point somewhere odd.
+// validProfileDir: a profile dir is ~/.claude-profiles/<id>. Nothing else, so a profile
+// can never point somewhere odd.
 func validProfileDir(dir string) bool {
-	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
-		return false
-	}
-	if filepath.Dir(dir) == profilesRoot() && validProfileID(filepath.Base(dir)) {
-		return true
-	}
-	b := filepath.Base(dir)
-	return filepath.Dir(dir) == Home && strings.HasPrefix(b, ".claude-") && b != ".claude-profiles" &&
-		validProfileID(strings.TrimPrefix(b, ".claude-"))
+	return dir != "" && filepath.IsAbs(dir) && filepath.Clean(dir) == dir &&
+		filepath.Dir(dir) == profilesRoot() && validProfileID(filepath.Base(dir))
 }
 
 func cleanProfileName(s string) (string, bool) {
@@ -186,47 +179,7 @@ func linkShared(dir string) error {
 	return nil
 }
 
-// mergeProjects moves sessions from src (an old profile's projects/) into ~/.claude/projects.
-// Anything already there is kept and the copy in src stays where it is. Returns how many moved.
-func mergeProjects(src string) (int, error) {
-	dst := filepath.Join(mainConfigDir(), "projects")
-	slugs, err := os.ReadDir(src)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return 0, nil
-		}
-		return 0, err
-	}
-	moved := 0
-	for _, s := range slugs {
-		if !s.IsDir() {
-			continue
-		}
-		from, to := filepath.Join(src, s.Name()), filepath.Join(dst, s.Name())
-		if err := os.MkdirAll(to, 0o755); err != nil {
-			return moved, err
-		}
-		items, err := os.ReadDir(from)
-		if err != nil {
-			return moved, err
-		}
-		for _, it := range items {
-			a, b := filepath.Join(from, it.Name()), filepath.Join(to, it.Name())
-			if _, err := os.Lstat(b); err == nil {
-				continue // never overwrite
-			}
-			if err := os.Rename(a, b); err != nil {
-				return moved, err
-			}
-			if strings.HasSuffix(it.Name(), ".jsonl") {
-				moved++
-			}
-		}
-	}
-	return moved, nil
-}
-
-// ---------- create / import / rename / remove ----------
+// ---------- create / rename / remove ----------
 
 // newProfileID: an ascii id from the name, or p2, p3, … for names with no ascii letters.
 func newProfileID(name string, taken map[string]bool) string {
@@ -288,93 +241,6 @@ func createProfile(name string) (Profile, error) {
 		return Profile{}, err
 	}
 	return p, nil
-}
-
-// importCandidate: an old account folder the user can add, shown by name + email (no path).
-type importCandidate struct {
-	Dir   string `json:"dir"`
-	Name  string `json:"name"`
-	Email string `json:"email,omitempty"`
-}
-
-// accountEmail: email saved in a config dir's .claude.json (fast, no claude run).
-func accountEmail(dir string) string {
-	b, err := os.ReadFile(filepath.Join(dir, ".claude.json"))
-	if err != nil {
-		return ""
-	}
-	var m struct {
-		OAuth struct {
-			Email string `json:"emailAddress"`
-		} `json:"oauthAccount"`
-	}
-	_ = json.Unmarshal(b, &m)
-	return m.OAuth.Email
-}
-
-// importCandidates: old account folders (~/.claude-<x>) not yet in the list.
-func importCandidates() []importCandidate {
-	have := map[string]bool{}
-	for _, p := range loadProfiles() {
-		have[p.Dir] = true
-	}
-	out := []importCandidate{}
-	hits, _ := filepath.Glob(filepath.Join(Home, ".claude-*"))
-	for _, h := range hits {
-		// only real Claude config dirs: they hold a .claude.json (login + state)
-		if fi, err := os.Stat(h); err == nil && fi.IsDir() && validProfileDir(h) && !have[h] && fileExists(filepath.Join(h, ".claude.json")) {
-			out = append(out, importCandidate{Dir: h, Name: strings.TrimPrefix(filepath.Base(h), ".claude-"), Email: accountEmail(h)})
-		}
-	}
-	return out
-}
-
-// importProfile adds an old account folder as a profile: its sessions move into
-// ~/.claude/projects, its projects/ is kept as projects.bak, the links are made.
-// The login inside it is not touched. Nothing is deleted.
-func importProfile(dir, name string) (Profile, int, error) {
-	dir = filepath.Clean(dir)
-	if !validProfileDir(dir) {
-		return Profile{}, 0, errors.New("bad folder")
-	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return Profile{}, 0, errors.New("folder not found")
-	}
-	if !fileExists(filepath.Join(dir, ".claude.json")) {
-		return Profile{}, 0, errors.New("not a Claude account folder")
-	}
-	if name == "" {
-		name = strings.TrimPrefix(filepath.Base(dir), ".claude-")
-	}
-	name, ok := cleanProfileName(name)
-	if !ok {
-		return Profile{}, 0, errors.New("bad name")
-	}
-	profMu.Lock()
-	defer profMu.Unlock()
-	ps := loadProfiles()
-	for _, p := range ps {
-		if p.Dir == dir {
-			return Profile{}, 0, errors.New("already a profile")
-		}
-	}
-	moved := 0
-	proj := filepath.Join(dir, "projects")
-	if fi, err := os.Lstat(proj); err == nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0 {
-		n, err := mergeProjects(proj)
-		moved = n
-		if err != nil {
-			return Profile{}, moved, err
-		}
-	}
-	if err := linkShared(dir); err != nil { // moves the old projects/ (with any skipped leftovers) to .bak
-		return Profile{}, moved, err
-	}
-	p := Profile{ID: newProfileID(name, takenIDs(ps)), Name: name, Dir: dir}
-	if err := saveProfiles(append(ps, p)); err != nil {
-		return Profile{}, moved, err
-	}
-	return p, moved, nil
 }
 
 func renameProfile(id, name string) error {
