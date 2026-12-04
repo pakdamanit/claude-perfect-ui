@@ -135,6 +135,12 @@ export function UsageGauge(){
     document.addEventListener('click', off); document.addEventListener('keydown', esc);
     return () => { clearTimeout(again); clearInterval(id); document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
   }, [open]);
+  // keep --hdr-h = the top bar's height, so the gauge can stay on screen while the bar hides (viewer.css)
+  useEffect(() => {
+    const hdr = ref.current && ref.current.closest('header'); if (!hdr || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => hdr.style.setProperty('--hdr-h', hdr.offsetHeight + 'px')); ro.observe(hdr);
+    return () => ro.disconnect();
+  }, []);
   const u = Store.get('usage'), w = tightest(u);
   const left = w ? Math.max(0, 100 - w.used) : null, fast = w && w.ahead >= 3;
   const tip = w ? title(w) + ': ' + pct(left) + ' ' + t('left') + (fast ? ' · ' + t('ahead of pace') : '') + ' — ' + t('click for details') : t('Plan usage');
