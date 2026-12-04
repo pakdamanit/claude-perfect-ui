@@ -137,6 +137,44 @@ strip_block() {  # remove our block from a file (if present): strip_block <file>
 # ---------- services ----------
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 UNIT_FILE="$HOME/.config/systemd/user/$UNIT.service"
+# ---------- macOS: sign with one fixed local certificate ----------
+# macOS remembers "Allow" (Automation, folders, ...) per code signature. An unsigned
+# download looks like a new app after every update, so the prompts come back.
+# We make one self-signed certificate per Mac (login keychain, once) and sign the
+# server and the app with it on every install / update. No keychain access -> ad-hoc.
+SIGN_NAME="Claude Perfect UI Local"
+mac_sign_identity() {
+  if security find-identity -p codesigning 2>/dev/null | grep -q "\"$SIGN_NAME\""; then
+    echo "$SIGN_NAME"; return 0
+  fi
+  local ossl=/usr/bin/openssl d leg=""
+  [ -x "$ossl" ] || ossl="$(command -v openssl 2>/dev/null)"
+  [ -n "$ossl" ] || { echo "-"; return 0; }
+  d="$(mktemp -d)"
+  printf '%s\n' '[req]' 'distinguished_name=dn' 'x509_extensions=ext' 'prompt=no' \
+    '[dn]' "CN=$SIGN_NAME" \
+    '[ext]' 'basicConstraints=critical,CA:false' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=critical,codeSigning' > "$d/c.cnf"
+  "$ossl" version 2>/dev/null | grep -q '^OpenSSL 3' && leg="-legacy"
+  if "$ossl" req -x509 -newkey rsa:2048 -nodes -keyout "$d/k.pem" -out "$d/c.pem" -days 3650 -config "$d/c.cnf" >/dev/null 2>&1 \
+     && "$ossl" pkcs12 -export $leg -inkey "$d/k.pem" -in "$d/c.pem" -out "$d/c.p12" -passout pass:cpui -name "$SIGN_NAME" >/dev/null 2>&1 \
+     && security import "$d/c.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P cpui -T /usr/bin/codesign >/dev/null 2>&1; then
+    rm -rf "$d"; echo "$SIGN_NAME"
+  else
+    rm -rf "$d"; echo "-"
+  fi
+}
+mac_sign() {  # mac_sign <file-or-.app> <identifier>
+  [ "$OS" = Darwin ] || return 0
+  [ "$DRY" = 1 ] && { info "[dry-run] codesign $1"; return 0; }
+  [ -n "${SIGN_ID:-}" ] || SIGN_ID="$(mac_sign_identity)"
+  local deep=""; [ -d "$1" ] && deep="--deep"
+  if codesign --force $deep --sign "$SIGN_ID" --identifier "$2" "$1" 2>/dev/null; then
+    [ "$SIGN_ID" = "-" ] && info "Signed $(basename "$1") ad-hoc (macOS may ask for permissions again after updates)"
+  elif [ "$SIGN_ID" != "-" ]; then
+    codesign --force $deep --sign - --identifier "$2" "$1" 2>/dev/null || true
+  fi
+}
+
 has_systemd_user() { command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; }
 
 mac_unload() {  # mac_unload <label>
@@ -327,7 +365,8 @@ done
 mkdir -p "$RUNTIME" "$BIN_DIR"
 if [ "$DRY" = 1 ]; then info "[dry-run] install $BIN"
 else
-  cp "$NEW_BIN" "$BIN.new" && chmod 755 "$BIN.new" && mv -f "$BIN.new" "$BIN"
+  cp "$NEW_BIN" "$BIN.new" && chmod 755 "$BIN.new" \
+    && mac_sign "$BIN.new" com.hamed.claude-perfect-ui.server && mv -f "$BIN.new" "$BIN"
 fi
 ok "Installed $BIN ($VERSION)"
 for f in $OLD_FILES; do  # leftovers of the Python version
@@ -487,6 +526,7 @@ if [ "$OS" = mac ]; then
       if [ -n "$found" ]; then
         rm -rf "${dest:?}/$APP_NAME"; ditto "$found" "$dest/$APP_NAME"
         xattr -dr com.apple.quarantine "$dest/$APP_NAME" 2>/dev/null || true
+        mac_sign "$dest/$APP_NAME" com.hamed.claude-perfect-ui
         APP_PATH="$dest/$APP_NAME"; ok "Installed $APP_PATH"
       else
         warn "The download did not contain $APP_NAME. Skipped."
