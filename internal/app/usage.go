@@ -237,6 +237,11 @@ func statusLineState() string {
 }
 
 func previousStatusCommand() string {
+	// this file names a command we run: only trust a plain file of ours that nobody else can write
+	fi, err := os.Lstat(prevStatusCmd)
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o022 != 0 || !ownedByMe(fi) {
+		return ""
+	}
 	b, err := os.ReadFile(prevStatusCmd)
 	if err != nil {
 		return ""

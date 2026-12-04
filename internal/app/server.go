@@ -143,6 +143,12 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 	case "/files":
 		writeJSON(w, 200, map[string]any{"items": listFiles(q.Get("sid"), q.Get("q"))})
 	case "/usage":
+		// another site can make the browser send this GET (it cannot read the answer); it must not
+		// start Claude Code runs, so a cross-site request only gets the numbers already known
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			writeJSON(w, 200, usageInfo())
+			return
+		}
 		if q.Get("open") == "1" { // details panel open: fresher full report
 			refreshUsage(usageEveryOpen)
 		} else {

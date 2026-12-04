@@ -3,6 +3,7 @@
 package app
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -27,3 +28,9 @@ func interrupt(pid int) error { return syscall.Kill(-pid, syscall.SIGINT) }
 
 // sigint sends Ctrl-C to one process.
 func sigint(pid int) error { return syscall.Kill(pid, syscall.SIGINT) }
+
+// ownedByMe: the file belongs to the user running us (Unix uid check).
+func ownedByMe(fi os.FileInfo) bool {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	return ok && int(st.Uid) == os.Getuid()
+}
