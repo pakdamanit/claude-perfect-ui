@@ -23,6 +23,8 @@ const L10N = {
   'At this pace it runs out':['با این سرعت تمام می‌شود','بهذه الوتيرة ينفد'],
   'Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.':['هنوز راه‌اندازی نشده. install.sh را دوباره اجرا کنید تا خط وضعیت Claude Code اضافه شود.','لم يُعدّ بعد. شغّل install.sh مرة أخرى لإضافة شريط حالة Claude Code.'],
   'No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).':['هنوز داده‌ای نیست. بعد از پاسخ بعدی Claude در یک جلسه با پلن Claude.ai (Pro / Max) نمایش داده می‌شود.','لا بيانات بعد. تظهر بعد رد Claude التالي في جلسة بخطة Claude.ai (Pro / Max).'],
+  'Answer in the terminal. Answering from here works with iTerm2.':['در ترمینال جواب دهید. جواب دادن از اینجا با iTerm2 کار می‌کند.','أجب في الطرفية. الإجابة من هنا تعمل مع iTerm2.'],
+  'choose any':['چند گزینه مجاز است','اختر أيًّا منها'],
   'Follow':['دنبال‌کردن','متابعة'], 'Last reply':['پاسخ آخر','آخر رد'], 'Total out':['کل خروجی','إجمالي الناتج'], 'Context':['کانتکست','السياق'],
   'Settings':['تنظیمات','الإعدادات'], 'Saved in this browser':['در همین مرورگر ذخیره می‌شود','محفوظة في هذا المتصفح'],
   'Language':['زبان','اللغة'], 'Menus, labels and tooltips':['منوها، برچسب‌ها و راهنماها','القوائم والتسميات والتلميحات'],

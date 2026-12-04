@@ -1293,6 +1293,13 @@ body.tabs-side #permRoot{ left:var(--side-w); }
 .pm-btn:disabled{ opacity:.55; cursor:default; }
 .pm-btn.pri{ background:var(--primary); border-color:var(--primary); color:#fff; } .pm-btn.pri:hover:not(:disabled){ background:var(--accent-2); color:#fff; }
 .pm-hint{ margin-inline-start:auto; font-size:11.5px; color:var(--dim); }
+/* read-only card (question read from the transcript; answered in the terminal) */
+.perm-card.ro .pm-opt{ cursor:default; }
+.perm-card.ro .pm-opt:hover{ background:none; }
+.perm-card.ro .pm-opt:hover .pm-n{ background:none; border-color:var(--line-2); color:inherit; }
+.pm-roq + .pm-roq{ margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+.pm-rohd{ display:inline-block; margin-bottom:4px; font-size:11.5px; font-weight:600; color:var(--muted); text-transform:none; }
+.pm-rohint{ white-space:normal; }
 .pm-st{ margin-inline-start:auto; font-size:12px; color:var(--muted); } .pm-st.ok{ color:var(--ok); } .pm-st.err{ color:var(--err); } .pm-st.warn{ color:var(--edit); }
 @media (max-width:760px){ #permRoot{ padding:0 10px; } .pm-hint{ display:none; } .pm-pick.has-pv{ grid-template-columns:1fr; } }
 /* tab waits for you (permission / question / plan) */

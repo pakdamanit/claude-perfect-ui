@@ -119,6 +119,27 @@ on run argv
 end run
 `
 
+// terminalFocusScript brings the Terminal.app tab that owns a tty to the front.
+const terminalFocusScript = `
+on run argv
+  set theTty to item 1 of argv
+  if application id "com.apple.Terminal" is not running then return "notfound"
+  tell application id "com.apple.Terminal"
+    repeat with w in windows
+      repeat with t in tabs of w
+        if tty of t is theTty then
+          set selected of t to true
+          set index of w to 1
+          activate
+          return "ok"
+        end if
+      end repeat
+    end repeat
+  end tell
+  return "notfound"
+end run
+`
+
 // typeScript types one line + Enter into the iTerm2 session on a tty (the shell, after claude quit).
 const typeScript = `
 on run argv
@@ -785,6 +806,12 @@ func launch(cwd, sid string, bg, fork bool, profile string) (bool, string) {
 			return true, "open" // already running in a terminal: nothing to do
 		}
 		args = []string{"focus", tty}
+		if IsMac && !itermInstalled() { // Terminal.app (the macOS default)
+			if out, er, err := osascript(terminalFocusScript, 15*time.Second, tty); err != nil || out != "ok" {
+				return false, runeCut(firstNonEmpty(er, out, "not found in Terminal"), 200)
+			}
+			return true, "focused"
+		}
 	} else {
 		prof := mainProfile()
 		switch {
@@ -893,4 +920,13 @@ func terminalPaste(text string, paths []string) string {
 		return text
 	}
 	return strings.TrimSpace(strings.Join(paths, " ") + " " + text)
+}
+
+func firstNonEmpty(ss ...string) string {
+	for _, s := range ss {
+		if s != "" {
+			return s
+		}
+	}
+	return ""
 }
