@@ -9,6 +9,16 @@ const POLL = 20000, POLL_OPEN = 15000;
 // each other account gets its own color (by its place in the list) so its rows stand apart from main
 const ACCT_COLORS = ['#a78bfa', '#38bdf8', '#f472b6', '#2dd4bf', '#fb923c'];
 const acctColor = i => ACCT_COLORS[i % ACCT_COLORS.length];
+const MAIN_COLOR = '#4ade80';
+// which account the gauge and the panel's top section show: the one in use; the rest go below
+function split(u, acct){
+  if (!u) return { cur: null, curName: '', others: [] };
+  const main = { ...u, id: 'main', name: t('Main') }, accts = u.accounts || [];
+  const colored = accts.map((a, i) => ({ ...a, color: acctColor(i) }));
+  const cur = acct && acct !== 'main' && colored.find(a => a.id === acct);
+  if (!cur) return { cur: main, curName: '', others: colored };
+  return { cur, curName: cur.name || cur.id, others: [{ ...main, color: MAIN_COLOR }, ...colored.filter(a => a !== cur)] };
+}
 // open / closed account sections in the panel, remembered across reloads
 const OPEN_KEY = 'ug-acct-open';
 const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch (e) { return new Set(); } };
@@ -16,6 +26,7 @@ const level = used => used >= 85 ? 'bad' : used >= 60 ? 'mid' : 'ok';
 
 // ---------- data: one shared poll for the gauge and the panel ----------
 Store.define('usage', null);
+Store.define('acct', 'main');          // the account the open session uses (set by the composer's account chip)
 let busy = false, panelOpen = false;
 async function load(){
   if (busy) return; busy = true;
@@ -129,7 +140,8 @@ function Account({ a, color }){
   </div>`;
 }
 
-function Panel({ u }){
+function Panel({ u: all }){
+  const { cur: u, curName, others } = split(all, Store.get('acct'));
   const box = useRef(null);
   useEffect(() => {
     const m = box.current; if (!m) return;
@@ -143,15 +155,15 @@ function Panel({ u }){
   const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
   return html`<div class="ug-pop" ref=${box} role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
-    <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.accounts && u.accounts.length ? html`<span class="ug-tag">${t('Main')}</span>` : null}${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
+    <div class="ug-head"><b>${t('Plan usage')}</b>${others.length ? html`<span class="ug-tag">${curName || t('Main')}</span>` : null}${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
       ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}</div>
     ${ws.length ? html`
       ${ws.filter(w => !w.key.startsWith('model:')).map(w => html`<${Row} w=${w} note=${w.key === 'seven_day' && !models.length ? noModels : ''}/>`)}
       ${models.map(w => html`<${Row} w=${w}/>`)}
       <${Breakdown} rows=${u.breakdown}/>
       <${Extra} e=${u.extra}/>
-      ${u.accounts && u.accounts.length ? html`<div class="ug-sec">${t('Other accounts')}</div>
-        ${u.accounts.map((a, i) => html`<${Account} a=${a} color=${acctColor(i)}/>`)}` : null}`
+      ${others.length ? html`<div class="ug-sec">${t('Other accounts')}</div>
+        ${others.map(a => html`<${Account} a=${a} color=${a.color}/>`)}` : null}`
       : html`<p class="ug-empty">${u && u.statusline === 'off' && !u.plan
         ? t('Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.')
         : t('No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).')}</p>`}
@@ -164,7 +176,7 @@ function Panel({ u }){
 }
 
 export function UsageGauge(){
-  useStore(['usage', 'lang']);
+  useStore(['usage', 'lang', 'acct']);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -182,10 +194,10 @@ export function UsageGauge(){
     const ro = new ResizeObserver(() => hdr.style.setProperty('--hdr-h', hdr.offsetHeight + 'px')); ro.observe(hdr);
     return () => ro.disconnect();
   }, []);
-  const u = Store.get('usage'), w = tightest(u);
+  const { cur: u, curName } = split(Store.get('usage'), Store.get('acct')), w = tightest(u);
   const used = w ? Math.min(100, w.used) : null, fast = w && w.ahead >= 3;
   const tip = w
-    ? title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
+    ? (curName ? curName + ' — ' : '') + title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
       + ' — ' + t('click for details')
     : t('Plan usage');
   return html`<div class="ug-wrap" ref=${ref}>
@@ -193,6 +205,7 @@ export function UsageGauge(){
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
+      ${curName && html`<span class="ug-acc">${curName}</span>`}
       ${w && html`<span class="ug-win">${short(w)}</span>`}
       <span class="ug-tank" aria-hidden="true">
         <i class="ug-fill" style=${'width:' + (used === null ? 0 : used) + '%'}></i>
@@ -200,6 +213,6 @@ export function UsageGauge(){
       </span>
       <span class="ug-num">${used === null ? '—' : html`<b>${pct(used)}</b> <small>${t('used')}</small>`}</span>
     </button>
-    ${open && html`<${Panel} u=${u}/>`}
+    ${open && html`<${Panel} u=${Store.get('usage')}/>`}
   </div>`;
 }

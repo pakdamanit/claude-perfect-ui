@@ -1560,6 +1560,7 @@ header.top.hide .ug-btn{ background:var(--surface); box-shadow:0 6px 20px -8px v
 .ug-btn:focus-visible{ outline:2px solid var(--accent-ring); outline-offset:2px; }
 .ug-btn svg{ color:var(--ug); flex:none; }
 .ug-btn.mid{ --ug:var(--warn, #d29922); } .ug-btn.bad{ --ug:var(--err, #f85149); } .ug-btn.none{ --ug:var(--dim); }
+.ug-acc{ max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:600; color:var(--text-2); }
 .ug-win{ font:600 10.5px/1 var(--font-mono, ui-monospace), monospace; color:var(--muted); letter-spacing:.02em; }
 .ug-tank{ position:relative; width:64px; height:8px; border-radius:4px; background:var(--surface-3); box-shadow:inset 0 0 0 1px var(--line-2); }
 .ug-tank .ug-fill{ position:absolute; inset-block:0; inset-inline-start:0; border-radius:4px; background:var(--ug); transition:width .4s ease; }

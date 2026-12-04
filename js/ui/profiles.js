@@ -190,8 +190,10 @@ export function ProfileChip({ sid }){
     const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener('click', off); return () => document.removeEventListener('click', off);
   }, [open]);
-  if (ps.length < 2) return null;            // one account: nothing to pick
   const cur = picks[sid] || server || 'main';
+  // the usage gauge follows the account this session uses (js/ui/usage.js reads 'acct')
+  useEffect(() => { Store.set('acct', ps.length < 2 ? 'main' : cur); }, [cur, ps.length]);
+  if (ps.length < 2) return null;            // one account: nothing to pick
   const a = auth[cur];
   return html`<div class="cmp-menuwrap" ref=${ref}>
     <button class=${'cmp-chip pf-chip' + (a && !a.loggedIn ? ' cmp-hot' : '')} aria-haspopup="menu" aria-expanded=${String(open)}
