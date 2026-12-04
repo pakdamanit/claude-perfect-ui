@@ -25,6 +25,13 @@ type okv struct {
 
 func (o *okv) get(k string) any { return o.vals[k] }
 
+func (o *okv) set(k string, v any) {
+	if _, ok := o.vals[k]; !ok {
+		o.keys = append(o.keys, k)
+	}
+	o.vals[k] = v
+}
+
 func (o *okv) del(k string) {
 	if _, ok := o.vals[k]; !ok {
 		return
@@ -128,28 +135,12 @@ func Unhook(path string) (string, error) {
 	if path == "" {
 		path = SettingsFile
 	}
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return "none", nil
-	} else if err != nil {
+	data, raw, err := readSettings(path)
+	if err != nil {
 		return "", err
 	}
-	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
-	if len(bytes.TrimSpace(raw)) == 0 {
+	if data == nil {
 		return "none", nil
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.UseNumber()
-	v, err := decodeOrdered(d)
-	if err != nil {
-		return "", fmt.Errorf("settings.json: %w", err)
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return "", errors.New("settings.json: extra data after the JSON object")
-	}
-	data, ok := v.(*okv)
-	if !ok {
-		return "", errors.New("settings.json is not a JSON object")
 	}
 	hooks, ok := data.get("hooks").(*okv)
 	if !ok {
@@ -202,28 +193,7 @@ func Unhook(path string) (string, error) {
 	if len(hooks.keys) == 0 {
 		data.del("hooks")
 	}
-	out, err := marshalNoEscape(data)
-	if err != nil {
-		return "", err
-	}
-	var pretty bytes.Buffer
-	if err := json.Indent(&pretty, out, "", "  "); err != nil {
-		return "", err
-	}
-	pretty.WriteByte('\n')
-	bak := path + ".bak-claude-perfect-ui-" + time.Now().Format("20060102-150405")
-	if err := os.WriteFile(bak, raw, 0o600); err != nil {
-		return "", err
-	}
-	tmp := filepath.Join(filepath.Dir(path), ".settings.json.tmp-claude-perfect-ui")
-	if err := os.WriteFile(tmp, pretty.Bytes(), 0o644); err != nil {
-		return "", err
-	}
-	if fi, err := os.Stat(path); err == nil {
-		_ = os.Chmod(tmp, fi.Mode().Perm())
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+	if err := writeSettings(path, raw, data); err != nil {
 		return "", err
 	}
 	return "removed", nil
@@ -268,4 +238,66 @@ func keepInputOrder(ev map[string]any, line []byte) {
 			}
 		}
 	}
+}
+
+// readSettings parses settings.json keeping key order. A missing or empty file gives (nil, nil, nil).
+func readSettings(path string) (*okv, []byte, error) {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, raw, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	v, err := decodeOrdered(d)
+	if err != nil {
+		return nil, nil, fmt.Errorf("settings.json: %w", err)
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, nil, errors.New("settings.json: extra data after the JSON object")
+	}
+	data, ok := v.(*okv)
+	if !ok {
+		return nil, nil, errors.New("settings.json is not a JSON object")
+	}
+	return data, raw, nil
+}
+
+// writeSettings saves settings.json: backup of the old bytes first, then an atomic replace.
+func writeSettings(path string, raw []byte, data *okv) error {
+	out, err := marshalNoEscape(data)
+	if err != nil {
+		return err
+	}
+	var pretty bytes.Buffer
+	if err := json.Indent(&pretty, out, "", "  "); err != nil {
+		return err
+	}
+	pretty.WriteByte('\n')
+	if len(raw) > 0 {
+		bak := path + ".bak-claude-perfect-ui-" + time.Now().Format("20060102-150405")
+		if err := os.WriteFile(bak, raw, 0o600); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := filepath.Join(filepath.Dir(path), ".settings.json.tmp-claude-perfect-ui")
+	if err := os.WriteFile(tmp, pretty.Bytes(), 0o644); err != nil {
+		return err
+	}
+	if fi, err := os.Stat(path); err == nil {
+		_ = os.Chmod(tmp, fi.Mode().Perm())
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }

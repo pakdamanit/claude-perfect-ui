@@ -245,6 +245,7 @@ if [ "$UNINSTALL" = 1 ]; then
     case "$r" in removed) ok "Old hook removed from ~/.claude/settings.json (backup saved)" ;;
                  error) warn "Could not read ~/.claude/settings.json — check it for extract.py hooks by hand" ;; esac
   fi
+  if [ -x "$BIN" ] && [ "$("$BIN" statusline-remove 2>/dev/null)" = removed ]; then ok "Status line removed from ~/.claude/settings.json (yours restored if you had one)"; fi
   for f in "$HOME/.zshrc" "$HOME/.bashrc"; do
     strip_block "$f" && ok "Aliases removed from $f"
     strip_block "$f" "$OLD_MARK_BEGIN" "$OLD_MARK_END" && ok "Old claude-rtl aliases removed from $f"
@@ -396,6 +397,17 @@ case "$r" in
   none) ;;
   *) warn "Could not check ~/.claude/settings.json for the old hook ($r)" ;;
 esac
+
+# plan usage (5-hour / weekly) for the fuel gauge comes from Claude Code's status line
+if [ "$DRY" = 1 ]; then info "[dry-run] $BIN statusline-setup"
+else
+  case "$("$BIN" statusline-setup 2>&1)" in
+    added)   ok "Status line set up (plan usage for the top-bar gauge)" ;;
+    wrapped) ok "Status line set up; your own status line still runs and shows" ;;
+    kept)    ;;
+    *)       warn "Could not set up the status line in ~/.claude/settings.json (the usage gauge stays empty)" ;;
+  esac
+fi
 
 # ---------- 5. service ----------
 SERVICE_MODE=""
