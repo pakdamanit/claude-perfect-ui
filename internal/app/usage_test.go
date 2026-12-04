@@ -10,6 +10,7 @@ import (
 )
 
 func TestUsageInfoPace(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // run as the main account, whatever account runs the tests
 	old := UsageFile
 	UsageFile = filepath.Join(t.TempDir(), "usage.json")
 	t.Cleanup(func() { UsageFile = old })
@@ -36,6 +37,7 @@ func TestUsageInfoPace(t *testing.T) {
 }
 
 func TestStatusLineSetupKeepsYours(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // run as the main account, whatever account runs the tests
 	dir := t.TempDir()
 	oldPrev, oldUsage := prevStatusCmd, UsageFile
 	prevStatusCmd, UsageFile = filepath.Join(dir, "prev.json"), filepath.Join(dir, "usage.json")
