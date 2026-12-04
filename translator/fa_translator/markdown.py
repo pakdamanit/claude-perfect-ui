@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 from typing import Callable, Sequence
 
-from .persian import normalize, persian_ratio
+from . import glossary
+from .persian import normalize, persian_ratio, polish
 
 TranslateFn = Callable[[Sequence[str]], list[str]]
 
@@ -62,6 +63,11 @@ class _Job:
             self.spans.append(m.group(0))
             return self._ph.format(len(self.spans) - 1)
         text = _PROTECT.sub(sub, text)
+        if glossary.PATTERN:                                 # tech words: Persian the way developers say them
+            def term(m: re.Match[str]) -> str:
+                self.spans.append(glossary.lookup(m.group(0)))
+                return self._ph.format(len(self.spans) - 1)
+            text = glossary.PATTERN.sub(term, text)
         return text.replace("**", "").replace("__", "")      # inner emphasis can't survive word reordering
 
     def pieces(self) -> list[str]:
@@ -78,7 +84,7 @@ class _Job:
         return self.prefix + line + self.suffix
 
     def _restore(self, text: str) -> str:
-        text = normalize(text)
+        text = polish(normalize(text))
         def back(m: re.Match[str]) -> str:
             i = int(m.group(1))
             if i >= len(self.spans):

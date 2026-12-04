@@ -30,6 +30,21 @@ Only prose. Code blocks, inline code, paths, URLs, flags and identifiers are kep
 markdown structure (headings, lists, quotes, tables, bold lead-ins) is preserved. Output gets Persian
 half-spaces (می‌شود، تست‌ها) and punctuation (؟ ، ؛).
 
+## Better Persian
+
+The model's output is cleaned up with the mechanical rules of good Persian writing
+(`fa_translator/persian.py`):
+
+- translated-smell diction: «می‌باشد» → «است»، «نمودن/می‌نماید» → «کردن/می‌کند»، «جهت» → «برای»;
+  filler such as «بدون شک»، «قابل ذکر است» is dropped
+- half-spaces: نصب‌کننده، به‌روزرسانی، پس‌زمینه، کرده‌اند، سریع‌تر، تست‌ها، می‌شود
+- Persian numerals and percent (۷۲٪، ۰٫۲) in prose, Persian quotes «…», no space before punctuation
+
+Tech words the model gets wrong (*hooks* → «قلاب‌ها», *commit* → «تعهد», *backend* → «عقب‌نشینی») are taken out
+before translation and written the way Iranian developers say them, from **`translator/glossary.tsv`**
+(`english<TAB>persian`, one per line; edit it and restart the service). Keep it to nouns the model gets
+wrong: each entry hides its context from the model, and verbs break the sentence around them.
+
 ## API
 
 ```
