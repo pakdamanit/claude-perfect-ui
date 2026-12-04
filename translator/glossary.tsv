@@ -1,0 +1,29 @@
+# English → Persian words kept out of the model and written the way Iranian developers say them.
+# One per line: english<TAB>persian. Matching ignores case; the longest phrase wins.
+# Only words the model gets wrong (each one hides its context from the model). Nouns only: verbs (push, merge…) break the sentence.
+# Edit freely, then restart the translator:  launchctl kickstart -k gui/$(id -u)/com.claude-perfect-ui.translator
+pull request	پول‌ریکوئست
+pull requests	پول‌ریکوئست‌ها
+status line	استتوس‌لاین
+hook	هوک
+hooks	هوک‌ها
+commit	کامیت
+commits	کامیت‌ها
+branch	برنچ
+branches	برنچ‌ها
+repo	ریپو
+repos	ریپوها
+session	سشن
+sessions	سشن‌ها
+prompt	پرامپت
+prompts	پرامپت‌ها
+subagent	ساب‌ایجنت
+subagents	ساب‌ایجنت‌ها
+agent	ایجنت
+agents	ایجنت‌ها
+skill	اسکیل
+skills	اسکیل‌ها
+cache	کش
+backend	بک‌اند
+frontend	فرانت‌اند
+endpoint	اندپوینت
