@@ -139,6 +139,12 @@
   .sp-body{ overflow-y:auto; padding:4px 14px 10px; }
   .sp-body section{ padding:10px 0 6px; border-bottom:1px solid var(--line); } .sp-body section:last-child{ border-bottom:0; }
   .sp-body h4{ margin:0 0 6px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .sp-fold > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:6px; }
+  .sp-fold > summary::-webkit-details-marker{ display:none; }
+  .sp-fold > summary::after{ content:'▸'; font-size:10px; color:var(--dim); margin-bottom:6px; transition:transform .15s; }
+  .sp-fold[open] > summary::after{ transform:rotate(90deg); }
+  body.rtlui .sp-fold:not([open]) > summary::after{ transform:scaleX(-1); }
+  .sp-fold > summary:hover h4{ color:var(--text-2); }
   .srow{ display:flex; align-items:center; gap:12px; padding:7px 0; min-height:44px; }
   .srow .st{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
   .srow .st b{ font-size:13px; font-weight:600; color:var(--text); } .srow .st small{ font-size:11.5px; color:var(--muted); line-height:1.35; }

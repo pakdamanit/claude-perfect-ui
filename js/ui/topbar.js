@@ -144,10 +144,10 @@ function Panel(){
       </section>
       <${ProfilesSection}/>
       <${Sounds}/>
-      <section><h4>${t('Keyboard shortcuts')}</h4>
+      <section><details class="sp-fold"><summary><h4>${t('Keyboard shortcuts')}</h4></summary>
         <div class="keys">${KEYS.map(([k, d]) => html`<div><span class="kbd">${k}</span> ${t(d)}</div>`)}</div>
         <div class="hint">${t('Works with any keyboard layout (Persian too). Shift-click a link = separate window.')}</div>
-      </section>
+      </details></section>
     </div>
     <div class="sp-foot"><span class="sp-ver">${APP_VER ? 'Claude Perfect UI ' + APP_VER : ''}</span>
       <button class="btn" onClick=${resetSettings}>${t('Reset to defaults')}</button></div>
