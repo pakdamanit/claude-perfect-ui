@@ -101,9 +101,17 @@ function Extra({ e }){
 }
 
 function Panel({ u }){
+  const box = useRef(null);
+  useEffect(() => {
+    const m = box.current; if (!m) return;
+    m.style.translate = '0';
+    const r = m.getBoundingClientRect(), pad = 8;
+    const dx = r.right > innerWidth - pad ? innerWidth - pad - r.right : r.left < pad ? pad - r.left : 0;
+    m.style.translate = dx + 'px 0';
+  });
   const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
-  return html`<div class="ug-pop" role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
+  return html`<div class="ug-pop" ref=${box} role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
     <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
       ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}</div>
     ${ws.length ? html`
@@ -142,8 +150,8 @@ export function UsageGauge(){
     return () => ro.disconnect();
   }, []);
   const u = Store.get('usage'), w = tightest(u);
-  const left = w ? Math.max(0, 100 - w.used) : null, fast = w && w.ahead >= 3;
-  const tip = w ? title(w) + ': ' + pct(left) + ' ' + t('left') + (fast ? ' · ' + t('ahead of pace') : '') + ' — ' + t('click for details') : t('Plan usage');
+  const used = w ? Math.min(100, w.used) : null, fast = w && w.ahead >= 3;
+  const tip = w ? title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '') + ' — ' + t('click for details') : t('Plan usage');
   return html`<div class="ug-wrap" ref=${ref}>
     <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
@@ -151,10 +159,10 @@ export function UsageGauge(){
       <${Icon} d=${FUEL} size=${15}/>
       ${w && html`<span class="ug-win">${short(w)}</span>`}
       <span class="ug-tank" aria-hidden="true">
-        <i class="ug-fill" style=${'width:' + (left === null ? 0 : left) + '%'}></i>
-        ${w && w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + (100 - w.elapsed) + '%'}></i>`}
+        <i class="ug-fill" style=${'width:' + (used === null ? 0 : used) + '%'}></i>
+        ${w && w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + w.elapsed + '%'}></i>`}
       </span>
-      <span class="ug-num">${left === null ? '—' : html`<b>${pct(left)}</b> <small>${t('left')}</small>`}</span>
+      <span class="ug-num">${used === null ? '—' : html`<b>${pct(used)}</b> <small>${t('used')}</small>`}</span>
     </button>
     ${open && html`<${Panel} u=${u}/>`}
   </div>`;
