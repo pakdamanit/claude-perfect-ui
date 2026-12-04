@@ -4,6 +4,7 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'Refresh usage':['به‌روزرسانی مصرف','تحديث الاستخدام'],
   'Keep usage gauge on screen':['نمایش دائمی نشانگر مصرف','إبقاء مؤشر الاستخدام ظاهرًا'], 'When the top bar hides, the usage gauge stays at the top right':['وقتی نوار بالا پنهان می‌شود، نشانگر مصرف بالا سمت راست می‌ماند','عند إخفاء الشريط العلوي يبقى مؤشر الاستخدام أعلى اليمين'],
   'Other accounts':['حساب‌های دیگر','حسابات أخرى'],
   'No usage yet for this account.':['هنوز مصرفی برای این حساب ثبت نشده.','لا يوجد استخدام لهذا الحساب بعد.'],

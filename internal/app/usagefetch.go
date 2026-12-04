@@ -23,6 +23,7 @@ import (
 const (
 	usageEvery     = 5 * time.Minute
 	usageEveryOpen = time.Minute
+	usageMinGap    = 10 * time.Second // the refresh button: never more often than this per account
 	usageTimeout   = 40 * time.Second
 )
 

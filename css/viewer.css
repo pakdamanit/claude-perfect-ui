@@ -1582,6 +1582,11 @@ header.top.hide .ug-wrap.pinned .ug-btn{ background:var(--surface); box-shadow:0
   animation:faNew .14s ease-out; font-family:var(--font-sans, system-ui), sans-serif; }
 .ug-head{ display:flex; align-items:center; gap:8px; font-size:13.5px; }
 .ug-plan{ font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:color-mix(in srgb, var(--primary) 18%, transparent); color:var(--accent-2); }
+.ug-refresh{ display:inline-grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:7px; background:transparent; color:var(--muted); cursor:pointer; flex:none; }
+.ug-refresh:hover{ background:var(--surface-2); color:var(--text); } .ug-refresh:focus-visible{ outline:2px solid var(--accent-ring); outline-offset:1px; }
+.ug-refresh:disabled{ cursor:default; } .ug-refresh.spin svg{ animation:ugSpin .9s linear infinite; }
+@keyframes ugSpin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce){ .ug-refresh.spin svg{ animation:none; opacity:.5; } }
 .ug-upd{ margin-inline-start:auto; font-size:11.5px; color:var(--dim); }
 .ug-row{ padding:10px 12px; border-radius:11px; background:var(--surface-2); border:1px solid var(--line); display:flex; flex-direction:column; gap:7px; }
 .ug-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }

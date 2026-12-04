@@ -149,7 +149,9 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, usageInfo())
 			return
 		}
-		if q.Get("open") == "1" { // details panel open: fresher full report
+		if q.Get("refresh") == "1" { // the panel's refresh button: read every account now
+			refreshUsage(usageMinGap)
+		} else if q.Get("open") == "1" { // details panel open: fresher full report
 			refreshUsage(usageEveryOpen)
 		} else {
 			refreshUsage(usageEvery)

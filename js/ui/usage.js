@@ -62,6 +62,24 @@ async function load(){
   } }
   catch (e) {} finally { clearTimeout(to); busy = false; }
 }
+// the panel's refresh button: ask every account for fresh numbers now, then follow until they are in
+Store.define('usageRefreshing', false);
+const anyRefreshing = u => !!(u && (u.refreshing || (u.accounts || []).some(a => a.refreshing)));
+async function refreshNow(){
+  if (Store.get('usageRefreshing')) return;
+  Store.set('usageRefreshing', true);
+  try {
+    const r = await fetch('/usage?refresh=1&open=1', { cache: 'no-store' });
+    if (r.ok) Store.set('usage', keepKnown(Store.get('usage'), await r.json()));
+    for (let i = 0; i < 25 && anyRefreshing(Store.get('usage')); i++){   // up to ~50 s
+      await new Promise(res => setTimeout(res, 2000));
+      busy = false; await load();
+    }
+  } catch (e) {}
+  Store.set('usageRefreshing', false);
+}
+const REFRESH = '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>';
+
 load(); setInterval(() => { if (document.visibilityState === 'visible' && !panelOpen) load(); }, POLL);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 
@@ -195,7 +213,9 @@ function Panel({ u: all }){
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
   return html`<div class="ug-pop" ref=${box} role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
     <div class="ug-head"><b>${t('Plan usage')}</b>${others.length ? html`<span class="ug-tag">${curName || t('Main')}</span>` : null}${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
-      ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}</div>
+      ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}
+      <button class=${'ug-refresh' + (Store.get('usageRefreshing') ? ' spin' : '')} onClick=${refreshNow} disabled=${Store.get('usageRefreshing')}
+        aria-label=${t('Refresh usage')} data-tip=${t('Refresh usage')}><${Icon} d=${REFRESH} size=${14}/></button></div>
     ${ws.length ? html`
       ${ws.filter(w => !w.key.startsWith('model:')).map(w => html`<${Row} w=${w} note=${w.key === 'seven_day' && !models.length ? noModels : ''}/>`)}
       ${models.map(w => html`<${Row} w=${w}/>`)}
@@ -215,7 +235,7 @@ function Panel({ u: all }){
 }
 
 export function UsageGauge(){
-  useStore(['usage', 'lang', 'acct', 'pinGauge']);
+  useStore(['usage', 'lang', 'acct', 'pinGauge', 'usageRefreshing']);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {

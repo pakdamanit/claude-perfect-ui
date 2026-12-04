@@ -150,8 +150,11 @@ func planUsage(id string) map[string]any {
 	if st.err != "" {
 		res["report_error"] = st.err
 	}
-	if st.running && st.detail == nil {
-		res["loading"] = true
+	if st.running {
+		res["refreshing"] = true
+		if st.detail == nil {
+			res["loading"] = true
+		}
 	}
 	res["windows"], res["updated"] = usageRows(f.RateLimits, float64(time.Now().Unix())), f.Updated
 	return res
