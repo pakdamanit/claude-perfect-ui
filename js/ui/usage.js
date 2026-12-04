@@ -6,6 +6,12 @@ import { html, useStore, useState, useEffect, useRef, t, Icon } from './lib.js';
 
 const FUEL = '<path d="M3 22V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17"/><path d="M2 22h13M3 11h11"/><path d="M14 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>';
 const POLL = 20000, POLL_OPEN = 15000;
+// each other account gets its own color (by its place in the list) so its rows stand apart from main
+const ACCT_COLORS = ['#a78bfa', '#38bdf8', '#f472b6', '#2dd4bf', '#fb923c'];
+const acctColor = i => ACCT_COLORS[i % ACCT_COLORS.length];
+// open / closed account sections in the panel, remembered across reloads
+const OPEN_KEY = 'ug-acct-open';
+const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch (e) { return new Set(); } };
 const level = used => used >= 85 ? 'bad' : used >= 60 ? 'mid' : 'ok';
 
 // ---------- data: one shared poll for the gauge and the panel ----------
@@ -101,14 +107,25 @@ function Extra({ e }){
 }
 
 // another account (profile): its own plan limits, compact
-function Account({ a }){
-  const ws = live(a);
+function Account({ a, color }){
+  const ws = live(a), w = tightest(a);
+  const [open, setOpen] = useState(() => openSet().has(a.id));
+  const toggle = () => {
+    const s = openSet(); open ? s.delete(a.id) : s.add(a.id);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch (e) {}
+    setOpen(!open);
+  };
   const why = a.report_error ? (/log ?in|auth|credential|401/i.test(a.report_error) ? t('Not signed in') : a.report_error) : '';
-  return html`<div class="ug-acct">
-    <div class="ug-ahead"><b>${a.name || a.id}</b>${a.plan && html`<span class="ug-plan">${a.plan.charAt(0).toUpperCase() + a.plan.slice(1)}</span>`}
-      ${a.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(a.updated)}</span>`}</div>
-    ${ws.length ? ws.map(w => html`<${Row} w=${w}/>`)
-      : html`<p class="ug-empty">${why || (a.loading ? t('Loading…') : t('No usage yet for this account.'))}</p>`}
+  return html`<div class="ug-acct" style=${'--acct:' + color}>
+    <button class="ug-ahead" aria-expanded=${String(open)} onClick=${toggle}>
+      <${Icon} d=${FUEL} size=${13}/><b>${a.name || a.id}</b>
+      ${a.plan && html`<span class="ug-plan">${a.plan.charAt(0).toUpperCase() + a.plan.slice(1)}</span>`}
+      ${w && html`<span class="ug-asum">${short(w)} <b>${pct(w.used)}</b> ${t('used')}</span>`}
+      <svg class="ug-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    ${open && (ws.length ? ws.map(w => html`<${Row} w=${w}/>`)
+      : html`<p class="ug-empty">${why || (a.loading ? t('Loading…') : t('No usage yet for this account.'))}</p>`)}
+    ${open && a.updated > 0 && html`<span class="ug-upd ug-aupd">${t('Updated')} ${ago(a.updated)}</span>`}
   </div>`;
 }
 
@@ -132,7 +149,7 @@ function Panel({ u }){
       <${Breakdown} rows=${u.breakdown}/>
       <${Extra} e=${u.extra}/>
       ${u.accounts && u.accounts.length ? html`<div class="ug-sec">${t('Other accounts')}</div>
-        ${u.accounts.map(a => html`<${Account} a=${a}/>`)}` : null}`
+        ${u.accounts.map((a, i) => html`<${Account} a=${a} color=${acctColor(i)}/>`)}` : null}`
       : html`<p class="ug-empty">${u && u.statusline === 'off' && !u.plan
         ? t('Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.')
         : t('No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).')}</p>`}
@@ -165,9 +182,14 @@ export function UsageGauge(){
   }, []);
   const u = Store.get('usage'), w = tightest(u);
   const used = w ? Math.min(100, w.used) : null, fast = w && w.ahead >= 3;
-  const tip = w ? title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '') + ' — ' + t('click for details') : t('Plan usage');
+  // other accounts: their fullest window, in their own color, under the main gauge
+  const others = ((u && u.accounts) || []).map((a, i) => ({ a, w: tightest(a), color: acctColor(i) })).filter(o => o.w);
+  const tip = w
+    ? title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
+      + others.map(o => ' · ' + (o.a.name || o.a.id) + ': ' + pct(o.w.used)).join('') + ' — ' + t('click for details')
+    : t('Plan usage');
   return html`<div class="ug-wrap" ref=${ref}>
-    <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
+    <button class=${'ug-btn tip-r' + (others.length ? ' has-minis' : '') + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
@@ -177,6 +199,9 @@ export function UsageGauge(){
         ${w && w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + w.elapsed + '%'}></i>`}
       </span>
       <span class="ug-num">${used === null ? '—' : html`<b>${pct(used)}</b> <small>${t('used')}</small>`}</span>
+      ${others.length ? html`<span class="ug-minis">${others.map(o => html`<span class="ug-mini" style=${'--acct:' + o.color}>
+        <${Icon} d=${FUEL} size=${10}/><span class="ug-mtank"><i style=${'width:' + Math.min(100, o.w.used) + '%'}></i></span>
+        <span class="ug-mnum">${pct(o.w.used)}</span></span>`)}</span>` : null}
     </button>
     ${open && html`<${Panel} u=${u}/>`}
   </div>`;
