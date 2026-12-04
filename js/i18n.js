@@ -4,6 +4,7 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'How long this command has been running':['مدت اجرای همین دستور','مدة تشغيل هذا الأمر'], 'Since your message':['از زمان پیام شما','منذ رسالتك'], 'total':['کل','الإجمالي'],
   'Follow':['دنبال‌کردن','متابعة'], 'Last reply':['پاسخ آخر','آخر رد'], 'Total out':['کل خروجی','إجمالي الناتج'], 'Context':['کانتکست','السياق'],
   'Settings':['تنظیمات','الإعدادات'], 'Saved in this browser':['در همین مرورگر ذخیره می‌شود','محفوظة في هذا المتصفح'],
   'Language':['زبان','اللغة'], 'Menus, labels and tooltips':['منوها، برچسب‌ها و راهنماها','القوائم والتسميات والتلميحات'],
