@@ -419,7 +419,7 @@ Object.assign(L10N, {
 // Claude accounts (js/ui/profiles.js)
 Object.assign(L10N, {
   'Claude accounts':['اکانت‌های Claude','حسابات Claude'],
-  'Log in to several accounts, then pick one per message in the box below. History, settings and skills are shared.':['با چند اکانت لاگین کنید و برای هر پیام، اکانت را در جعبه‌ی پیام انتخاب کنید. تاریخچه، تنظیمات و اسکیل‌ها مشترک‌اند.','سجّل الدخول بعدة حسابات، ثم اختر حسابًا لكل رسالة في مربع الكتابة. السجل والإعدادات والمهارات مشتركة.'],
+  'Pick which account sends each message. History, settings and skills are shared.':['برای هر پیام انتخاب کنید کدام اکانت بفرستد. تاریخچه، تنظیمات و اسکیل‌ها مشترک‌اند.','اختر الحساب الذي يرسل كل رسالة. السجل والإعدادات والمهارات مشتركة.'],
   'Profile name':['نام پروفایل','اسم الملف الشخصي'],
   'Not logged in':['لاگین نیست','غير مسجّل الدخول'],
   'Finish the login in the browser window that opened…':['ورود را در پنجره‌ی مرورگری که باز شد تمام کنید…','أكمل تسجيل الدخول في نافذة المتصفح التي فُتحت…'],
@@ -428,9 +428,9 @@ Object.assign(L10N, {
   'Log in':['ورود','تسجيل الدخول'], 'Log out':['خروج','تسجيل الخروج'], 'Rename':['تغییر نام','إعادة تسمية'],
   'Remove from list':['حذف از لیست','إزالة من القائمة'],
   'Only removes it from this list. Its folder and login stay.':['فقط از این لیست حذف می‌شود. پوشه و لاگینش باقی می‌ماند.','تُزال من القائمة فقط. يبقى المجلد وتسجيل الدخول.'],
-  'New account name, e.g. Work':['نام اکانت جدید، مثلاً Work','اسم الحساب الجديد، مثل Work'],
-  'Add and log in':['افزودن و ورود','إضافة وتسجيل الدخول'],
-  'Import':['وارد کردن','استيراد'], 'Added':['اضافه شد','تمت الإضافة'], 'sessions moved':['سشن منتقل شد','جلسات نُقلت'],
+  'Name, e.g. Work':['نام، مثلاً Work','الاسم، مثل Work'], 'New account':['اکانت جدید','حساب جديد'],
+  'Create and log in':['ساخت و ورود','إنشاء وتسجيل الدخول'], 'Found on this computer':['پیدا شده روی این کامپیوتر','موجود على هذا الجهاز'], 'More':['بیشتر','المزيد'], 'Try again':['دوباره','أعد المحاولة'], 'Could not check this account.':['وضعیت این اکانت چک نشد.','تعذّر فحص هذا الحساب.'],
+  'Add':['افزودن','إضافة'], 'Added':['اضافه شد','تمت الإضافة'], 'sessions moved':['سشن منتقل شد','جلسات نُقلت'],
   'Account that sends your next message':['اکانتی که پیام بعدی شما را می‌فرستد','الحساب الذي يرسل رسالتك التالية'],
   'Send as':['ارسال با','إرسال باسم'], 'Send with':['ارسال با','إرسال بـ'],
   'If the session is open in a terminal under another account, that tab restarts first.':['اگر سشن با اکانت دیگری در ترمینال باز باشد، اول همان تب ری‌استارت می‌شود.','إذا كانت الجلسة مفتوحة في الطرفية بحساب آخر، يُعاد تشغيل ذلك التبويب أولًا.'],

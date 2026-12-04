@@ -68,6 +68,28 @@ async function login(p, onState){
 }
 
 // ---- Settings section ----
+const PLAN = { max: 'Max', pro: 'Pro', team: 'Team', enterprise: 'Enterprise', free: 'Free' };
+const initial = n => (Array.from((n || '?').trim())[0] || '?').toUpperCase();
+
+// small ⋯ menu; closes on outside click or Escape
+function RowMenu({ items }){
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = e => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  if (!items.length) return null;
+  return html`<span class="pf-mwrap" ref=${ref}>
+    <button class="pf-more" aria-label=${t('More')} aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}>⋯</button>
+    ${open && html`<div class="pf-menu" role="menu">${items.map(it => html`<button role="menuitem" class=${it.danger ? 'danger' : ''}
+        title=${it.tip || ''} onClick=${() => { setOpen(false); it.run(); }}>${it.label}</button>`)}</div>`}
+  </span>`;
+}
+
 function ProfileRow({ p }){
   const a = auth[p.id];
   const [st, setSt] = useState('');      // '', running, done, failed
@@ -76,27 +98,37 @@ function ProfileRow({ p }){
   const doLogin = () => login(p, (s, e) => { setSt(s); setErr(e || ''); });
   useEffect(() => { if (autoLogin === p.id){ autoLogin = ''; doLogin(); } }, []);
   const act = async body => { const j = await post(body); if (j.error) setErr(j.error); else { setErr(''); loadProfiles(true); } };
-  const dot = !a ? 'pf-dot' : a.loggedIn ? 'pf-dot on' : 'pf-dot off';
-  return html`<div class="pf-row">
-    <span class=${dot} aria-hidden="true"></span>
+  const save = () => { if (edit && edit.trim() && edit !== p.name) act({ op: 'rename', id: p.id, name: edit }); setEdit(null); };
+  const state = st === 'running' ? 'wait' : !a ? 'load' : a.loggedIn ? 'on' : a.error ? 'unk' : 'off';
+  const menu = [];
+  if (p.id !== 'main') menu.push({ label: t('Rename'), run: () => setEdit(p.name) });
+  if (a && a.loggedIn) menu.push({ label: t('Log out'), run: () => act({ op: 'logout', id: p.id }) });
+  if (p.id !== 'main') menu.push({ label: t('Remove from list'), danger: true, tip: t('Only removes it from this list. Its folder and login stay.'),
+    run: () => act({ op: 'remove', id: p.id }) });
+  return html`<div class=${'pf-row ' + state}>
+    <span class="pf-av" aria-hidden="true">${initial(p.name)}<i></i></span>
     <span class="pf-main">
-      ${edit === null
-        ? html`<b>${p.name}</b>`
-        : html`<input class="pf-in" value=${edit} maxlength="40" aria-label=${t('Profile name')} onInput=${e => setEdit(e.target.value)}
-            onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter'){ act({ op: 'rename', id: p.id, name: edit }); setEdit(null); } if (e.key === 'Escape') setEdit(null); }}/>`}
-      <small dir="ltr">${!a ? '…' : a.loggedIn ? [a.email, a.plan].filter(Boolean).join(' · ') : t('Not logged in')}</small>
-      ${st === 'running' && html`<small class="pf-note">${t('Finish the login in the browser window that opened…')}</small>`}
+      <span class="pf-top">
+        ${edit === null
+          ? html`<b>${p.name}</b>`
+          : html`<input class="pf-in" value=${edit} maxlength="40" aria-label=${t('Profile name')} ref=${el => el && el.focus()}
+              onInput=${e => setEdit(e.target.value)} onBlur=${save}
+              onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') setEdit(null); }}/>`}
+        ${a && a.loggedIn && a.plan && html`<span class="pf-plan">${PLAN[a.plan] || a.plan}</span>`}
+      </span>
+      ${state === 'load' && html`<span class="pf-skel"></span>`}
+      ${state === 'wait' && html`<small class="pf-note">${t('Finish the login in the browser window that opened…')}</small>`}
+      ${state === 'on' && html`<small dir="ltr">${a.email || ''}</small>`}
+      ${state === 'off' && html`<small>${t('Not logged in')}</small>`}
+      ${state === 'unk' && html`<small>${t('Could not check this account.')}
+        <button class="pf-link" onClick=${() => { delete auth[p.id]; emit(); loadProfiles(true); }}>${t('Try again')}</button></small>`}
       ${st === 'failed' && html`<small class="pf-note err">${t('Login did not finish here.')}
         <button class="pf-link" onClick=${() => act({ op: 'login-terminal', id: p.id })}>${t('Log in with Terminal')}</button></small>`}
       ${err && html`<small class="pf-note err">${t(err)}</small>`}
     </span>
     <span class="pf-acts">
-      ${a && !a.loggedIn && html`<button class="btn" disabled=${st === 'running'} onClick=${doLogin}>${t('Log in')}</button>`}
-      ${a && a.loggedIn && html`<button class="btn ghost" onClick=${() => act({ op: 'logout', id: p.id })}>${t('Log out')}</button>`}
-      ${p.id !== 'main' && html`
-        <button class="btn ghost" aria-label=${t('Rename')} onClick=${() => setEdit(p.name)}>${t('Rename')}</button>
-        <button class="btn ghost" aria-label=${t('Remove from list')} data-tip=${t('Only removes it from this list. Its folder and login stay.')}
-          onClick=${() => act({ op: 'remove', id: p.id })}>✕</button>`}
+      ${state === 'off' && html`<button class="btn primary" onClick=${doLogin}>${t('Log in')}</button>`}
+      <${RowMenu} items=${menu}/>
     </span>
   </div>`;
 }
@@ -104,31 +136,42 @@ function ProfileRow({ p }){
 export function ProfilesSection(){
   useStore(['lang']);
   const ps = useProfiles();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(null);   // null = form closed
   const [msg, setMsg] = useState('');
   useEffect(() => { loadProfiles(true); }, []);
   const add = async () => {
-    if (!name.trim()) return;
+    if (!name || !name.trim()) return;
     const j = await post({ op: 'create', name });
     if (j.error){ setMsg(j.error); return; }
-    autoLogin = j.profile && j.profile.id; setName(''); setMsg(''); await loadProfiles(true);
+    autoLogin = j.profile && j.profile.id; setName(null); setMsg(''); await loadProfiles(true);
   };
   const imp = async dir => {
     const j = await post({ op: 'import', dir });
     setMsg(j.error ? j.error : tr('Added') + (j.moved ? ' · ' + j.moved + ' ' + tr('sessions moved') : ''));
     loadProfiles(true);
   };
-  return html`<section><h4>${t('Claude accounts')}</h4>
-    <div class="hint">${t('Log in to several accounts, then pick one per message in the box below. History, settings and skills are shared.')}</div>
-    ${ps.map(p => html`<${ProfileRow} key=${p.id} p=${p}/>`)}
-    <div class="pf-add">
-      <input class="pf-in" placeholder=${t('New account name, e.g. Work')} value=${name} maxlength="40"
-        onInput=${e => setName(e.target.value)} onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter') add(); }}/>
-      <button class="btn" disabled=${!name.trim()} onClick=${add}>${t('Add and log in')}</button>
+  const found = ps.importable || [];
+  return html`<section class="pf-sec"><h4>${t('Claude accounts')}</h4>
+    <div class="hint">${t('Pick which account sends each message. History, settings and skills are shared.')}</div>
+    <div class="pf-list">
+      ${ps.map(p => html`<${ProfileRow} key=${p.id} p=${p}/>`)}
+      ${name === null
+        ? html`<button class="pf-new" onClick=${() => setName('')}><span>+</span>${t('New account')}</button>`
+        : html`<div class="pf-add">
+            <input class="pf-in" placeholder=${t('Name, e.g. Work')} value=${name} maxlength="40" ref=${el => el && !name && el.focus()}
+              onInput=${e => setName(e.target.value)} onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter') add(); if (e.key === 'Escape') setName(null); }}/>
+            <button class="btn primary" disabled=${!name.trim()} onClick=${add}>${t('Create and log in')}</button>
+            <button class="btn ghost" onClick=${() => setName(null)}>${t('Cancel')}</button>
+          </div>`}
     </div>
-    ${(ps.importable || []).map(d => html`<div class="pf-imp"><span class="pf-main"><b>${d.name}</b>
-        <small dir="ltr">${d.email || t('Not logged in')}</small></span>
-      <button class="btn ghost" onClick=${() => imp(d.dir)}>${t('Import')}</button></div>`)}
+    ${found.length > 0 && html`<div class="pf-found">
+      <div class="pf-sub">${t('Found on this computer')}</div>
+      ${found.map(d => html`<div class="pf-row pf-imp">
+        <span class="pf-av" aria-hidden="true">${initial(d.name)}</span>
+        <span class="pf-main"><b>${d.name}</b><small dir="ltr">${d.email || t('Not logged in')}</small></span>
+        <span class="pf-acts"><button class="btn" onClick=${() => imp(d.dir)}>${t('Add')}</button></span>
+      </div>`)}
+    </div>`}
     ${msg && html`<div class="hint" role="status">${t(msg)}</div>`}
   </section>`;
 }
