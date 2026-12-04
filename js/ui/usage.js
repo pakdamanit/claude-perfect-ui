@@ -45,7 +45,7 @@ function money(v, decimals, cur){
 }
 // at the current rate, when would this window run out? (only when that is before the reset)
 function runsOut(w){
-  if (!w.resets_at || !(w.elapsed > 2) || !(w.used > 0) || w.used >= 100) return 0;
+  if (!w.resets_at || !(w.elapsed > 15) || !(w.used > 0) || w.used >= 100) return 0;
   const start = w.resets_at - w.window, spent = Date.now() / 1000 - start;
   const at = start + spent * 100 / w.used;
   return at < w.resets_at ? at : 0;
