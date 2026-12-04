@@ -25,13 +25,31 @@ const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPE
 const level = used => used >= 85 ? 'bad' : used >= 60 ? 'mid' : 'ok';
 
 // ---------- data: one shared poll for the gauge and the panel ----------
-Store.define('usage', null);
+// last known numbers, kept in the browser: the gauge shows them at once on load and keeps them
+// while a fresh report is still being read (no "—", no jumping)
+const CACHE_KEY = 'ug-usage-cache';
+function cached(){ try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+const hasLive = a => !!(a && (a.windows || []).some(w => !w.expired));
+// keep what we knew for an account whose new answer has no live windows yet (report still loading)
+function keepKnown(prev, next){
+  if (!prev) return next;
+  const fill = (old, cur) => (!hasLive(cur) && hasLive(old) ? { ...old, ...cur, windows: old.windows, updated: old.updated, stale: true } : cur);
+  const out = fill(prev, next);
+  const before = new Map((prev.accounts || []).map(a => [a.id, a]));
+  if (next.accounts) out.accounts = next.accounts.map(a => fill(before.get(a.id), a));
+  return out;
+}
+Store.define('usage', cached());
 Store.define('acct', 'main');          // the account the open session uses (set by the composer's account chip)
 let busy = false, panelOpen = false;
 async function load(){
   if (busy) return; busy = true;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
-  try { const r = await fetch('/usage' + (panelOpen ? '?open=1' : ''), { cache: 'no-store', signal: ctl.signal }); if (r.ok) Store.set('usage', await r.json()); }
+  try { const r = await fetch('/usage' + (panelOpen ? '?open=1' : ''), { cache: 'no-store', signal: ctl.signal }); if (r.ok){
+    const u = keepKnown(Store.get('usage'), await r.json());
+    Store.set('usage', u);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(u)); } catch (e) {}
+  } }
   catch (e) {} finally { clearTimeout(to); busy = false; }
 }
 load(); setInterval(() => { if (document.visibilityState === 'visible' && !panelOpen) load(); }, POLL);
@@ -144,14 +162,23 @@ function Panel({ u: all }){
   const { cur: u, curName, others } = split(all, Store.get('acct'));
   const box = useRef(null);
   useEffect(() => {
+    // keep it inside the window by moving its left edge (layout, so the browser snaps it to whole
+    // pixels); a fractional transform made the text blurry once the panel became scrollable
     const m = box.current; if (!m) return;
-    m.style.translate = 'none';
-    const r = m.getBoundingClientRect(), pad = 8;
-    const dx = r.right > innerWidth - pad ? innerWidth - pad - r.right : r.left < pad ? pad - r.left : 0;
-    // land on whole pixels: text drawn at a fractional x / y (from the flex layout or the shift) is blurry
-    const fx = Math.round(r.left + dx) - r.left, fy = Math.round(r.top) - r.top;
-    m.style.translate = fx || fy ? fx + 'px ' + fy + 'px' : 'none';
-  });
+    const place = () => {
+      m.style.left = m.style.right = '';
+      if (getComputedStyle(m).position === 'fixed') return;   // phones: the panel spans the screen (CSS)
+      const wrap = m.offsetParent || m.parentElement, r = m.getBoundingClientRect(), pad = 8;
+      const want = Math.round(Math.max(pad, Math.min(r.left, innerWidth - pad - r.width)));
+      if (Math.abs(want - r.left) > 0.01){
+        m.style.right = 'auto';
+        m.style.left = (want - wrap.getBoundingClientRect().left) + 'px';   // lands on the whole pixel `want`
+      }
+    };
+    place();
+    addEventListener('resize', place);
+    return () => removeEventListener('resize', place);
+  }, []);
   const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
   const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
   return html`<div class="ug-pop" ref=${box} role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
@@ -200,8 +227,9 @@ export function UsageGauge(){
     ? (curName ? curName + ' — ' : '') + title(w) + ': ' + pct(used) + ' ' + t('used') + (fast ? ' · ' + t('ahead of pace') : '')
       + ' — ' + t('click for details')
     : t('Plan usage');
-  return html`<div class="ug-wrap" ref=${ref}>
-    <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
+  const acctCol = curName ? (split(Store.get('usage'), Store.get('acct')).cur || {}).color || acctColor(0) : '';
+  return html`<div class="ug-wrap" ref=${ref} style=${acctCol ? '--acct:' + acctCol : ''}>
+    <button class=${'ug-btn tip-r' + (acctCol ? ' is-acct' : '') + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
