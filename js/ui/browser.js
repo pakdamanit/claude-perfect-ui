@@ -87,11 +87,11 @@ export function BrowserPanel(){
         if (a && a.id && seenAct.current[current] !== a.id){
           const first = seenAct.current[current] === undefined; seenAct.current[current] = a.id;
           const recent = a.ts && Date.now() - Date.parse(a.ts) < 90e3;
-          if (recent && (!first || !a.done) && Date.now() - closedAt.current > 120e3) setOpen(true);   // not right after you closed it
+          if (recent && (!first || !a.done)) setOpen(true);   // every new browser call opens it, even after you closed it
         }
       } catch (e) {}
     };
-    tick(); const id = setInterval(tick, 1500); return () => { live = false; clearInterval(id); };
+    tick(); const id = setInterval(tick, 1000); return () => { live = false; clearInterval(id); };
   }, [current]);
 
   // live picture: DevTools websocket of the shown tab
