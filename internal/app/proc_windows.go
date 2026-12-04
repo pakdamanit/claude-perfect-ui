@@ -56,3 +56,6 @@ func interrupt(pid int) error { return terminate(pid) }
 
 // sigint: no Ctrl-C for another hidden process on Windows, so stop it.
 func sigint(pid int) error { return terminate(pid) }
+
+// ownedByMe: Windows has no uid; the file lives in the user's own profile folder.
+func ownedByMe(fi os.FileInfo) bool { return fi != nil }
