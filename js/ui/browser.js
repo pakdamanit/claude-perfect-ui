@@ -121,6 +121,12 @@ export function BrowserPanel(){
 
   async function start(){ setStarting(true); const j = await post('/browser', { start: 1 }).catch(() => ({})); setStarting(false); if (j.running) setSt(j); else loadSt(); }
   async function newTab(){ const j = await post('/browser', { newtab: 'about:blank' }).catch(() => ({})); if (j.running) setSt(j); }
+  async function closeTab(id){
+    const tabs = (st && st.tabs) || [], i = tabs.findIndex(x => x.id === id);
+    if (id === tab){ const next = tabs[i + 1] || tabs[i - 1]; setTab(next ? next.id : ''); }
+    const j = await post('/browser', { close: id }).catch(() => ({}));
+    if (j.running) setSt(j); else loadSt();
+  }
   function go(u){
     u = (u || '').trim(); if (!u) return;
     if (!/^[a-z]+:/i.test(u)) u = /\s/.test(u) || !/\./.test(u) ? 'https://www.google.com/search?q=' + encodeURIComponent(u) : 'https://' + u;
@@ -166,11 +172,17 @@ export function BrowserPanel(){
       <input class="bp-url" spellcheck="false" value=${editUrl ?? url} placeholder=${t('Type a web address')}
         onFocus=${e => { setEditUrl(url); requestAnimationFrame(() => e.target.select()); }} onBlur=${() => setEditUrl(null)}
         onInput=${e => setEditUrl(e.target.value)} onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter') go(e.target.value); if (e.key === 'Escape') e.target.blur(); }}/>
-      ${tabs.length > 1 && html`<select class="bp-tabs" value=${tab} onChange=${e => setTab(e.target.value)} aria-label=${t('Tabs')}>
-        ${tabs.map(x => html`<option value=${x.id}>${(x.title || x.url || '').slice(0, 40)}</option>`)}</select>`}
-      <button class="bp-b" aria-label=${t('New tab')} data-tip=${t('New tab')} onClick=${newTab}><${Icon} d=${I.plus} size=${15}/></button>
       <button class="bp-b" aria-label=${t('Close')} data-tip=${t('Close the browser panel')} onClick=${() => { closedAt.current = Date.now(); setOpen(false); }}><${Icon} d=${I.x} size=${15}/></button>
     </div>
+    ${st && st.running && html`<div class="bp-tabs" role="tablist" aria-label=${t('Tabs')}>
+      ${tabs.map(x => { const name = blankUrl(x.url) ? (x.title || x.url) : t('New tab');
+        return html`<div key=${x.id} class=${'bp-tab' + (x.id === tab ? ' on' : '')} role="tab" aria-selected=${x.id === tab} title=${name}
+          onClick=${() => setTab(x.id)} onAuxClick=${e => { if (e.button === 1){ e.preventDefault(); closeTab(x.id); } }}>
+          <span class="bp-tab-t">${name}</span>
+          <button class="bp-tab-x" aria-label=${t('Close tab')} title=${t('Close tab')} onClick=${e => { e.stopPropagation(); closeTab(x.id); }}><${Icon} d=${I.x} size=${11}/></button>
+        </div>`; })}
+      <button class="bp-b bp-tab-new" aria-label=${t('New tab')} data-tip=${t('New tab')} onClick=${newTab}><${Icon} d=${I.plus} size=${14}/></button>
+    </div>`}
     <div class="bp-view">
       ${!st ? html`<div class="bp-msg">${t('Loading…')}</div>`
       : !st.running ? html`<div class="bp-msg"><${Icon} d=${I.globe} size=${32} sw=${1.5}/>

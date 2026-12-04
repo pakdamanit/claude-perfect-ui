@@ -175,6 +175,21 @@ func browserNewTab(u string) (int, map[string]any) {
 	return 200, browserStatus()
 }
 
+var cdpIDRx = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+
+// browserCloseTab: close one tab (GET /json/close/<id>).
+func browserCloseTab(id string) (int, map[string]any) {
+	if !cdpIDRx.MatchString(id) {
+		return 400, map[string]any{"error": "bad_id"}
+	}
+	r, err := cdpClient.Get(cdpBase + "/json/close/" + id)
+	if err != nil {
+		return 502, map[string]any{"error": "not_running"}
+	}
+	r.Body.Close()
+	return 200, browserStatus()
+}
+
 func urlQueryEscape(s string) string {
 	var b strings.Builder
 	for _, c := range []byte(s) {

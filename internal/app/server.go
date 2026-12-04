@@ -197,6 +197,11 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 	sid := str(body["sid"])
 	switch p {
 	case "/browser":
+		if id := str(body["close"]); id != "" {
+			code, res := browserCloseTab(id)
+			writeJSON(w, code, res)
+			return
+		}
 		code, res := browserStart()
 		if code == 200 && str(body["newtab"]) != "" {
 			code, res = browserNewTab(str(body["newtab"]))

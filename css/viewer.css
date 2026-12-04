@@ -1549,7 +1549,15 @@ body.bp-drag .bp-screen{ pointer-events:none; }
 .bp-url{ flex:1; min-width:0; height:30px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text);
   padding:0 10px; font:inherit; font-size:12.5px; }
 .bp-url:focus{ outline:2px solid var(--accent-2, #6ea8fe); outline-offset:-1px; }
-.bp-tabs{ max-width:140px; height:30px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:12px; }
+.bp-tabs{ display:flex; align-items:center; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+.bp-tabs::-webkit-scrollbar{ display:none; }
+.bp-tab{ display:flex; align-items:center; gap:4px; flex:0 1 180px; min-width:72px; height:28px; padding:0 4px 0 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--muted); font-size:12px; cursor:pointer; }
+.bp-tab:hover{ background:var(--surface-3); color:var(--text); }
+.bp-tab.on{ background:var(--surface-3); color:var(--text); border-color:var(--accent, var(--line)); }
+.bp-tab-t{ flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.bp-tab-x{ display:grid; place-items:center; width:20px; height:20px; flex:none; border:0; border-radius:5px; background:none; color:inherit; cursor:pointer; opacity:.6; }
+.bp-tab-x:hover{ opacity:1; background:var(--line); }
+.bp-tab-new{ flex:none; }
 .bp-view{ position:relative; flex:1; min-height:0; overflow:auto; background:var(--surface-2); }
 .bp-screen{ position:relative; outline:none; cursor:default; }
 .bp-screen.hide{ display:none; }
