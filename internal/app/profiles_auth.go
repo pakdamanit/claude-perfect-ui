@@ -55,6 +55,7 @@ func claudeEnv(exe string, p Profile) []string {
 		env = append(env, k+"="+v)
 	}
 	env = append(env, "PATH="+filepath.Dir(exe)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	syncProfileMCP(p) // MCP servers come from main's .claude.json
 	return append(env, profileEnv(p)...)
 }
 

@@ -112,6 +112,7 @@ func claudeCmd(p Profile, args string) string {
 	if len(profileEnv(p)) == 0 {
 		return line
 	}
+	syncProfileMCP(p) // a terminal run under p gets main's MCP servers too
 	if IsWin {
 		return `set "CLAUDE_CONFIG_DIR=` + p.Dir + `" && ` + line
 	}
@@ -169,4 +170,108 @@ func switchAndSend(sid string, prof Profile, text string, paths []string) {
 		}
 	}
 	setRunError(sid, "switch_failed", prof.ID)
+}
+
+// ---------- MCP servers ----------
+// User and per-project MCP servers live in .claude.json, next to the login, so that file
+// can't be shared. Before any claude run under a profile we copy main's MCP entries into
+// the profile's .claude.json (main wins on the same name; the profile's own extra servers
+// stay; nothing else in the file is touched).
+
+var mcpSyncMu sync.Mutex
+
+func mainClaudeJSON() string { return filepath.Join(Home, ".claude.json") }
+
+// mergeMCP copies the "mcpServers" maps of src (top level and per project) into dst.
+// Returns true when dst changed.
+func mergeMCP(dst, src map[string]json.RawMessage) bool {
+	changed := mergeServers(dst, src)
+	var sp map[string]map[string]json.RawMessage
+	if json.Unmarshal(src["projects"], &sp) != nil || len(sp) == 0 {
+		return changed
+	}
+	var dp map[string]map[string]json.RawMessage
+	_ = json.Unmarshal(dst["projects"], &dp)
+	if dp == nil {
+		dp = map[string]map[string]json.RawMessage{}
+	}
+	pchanged := false
+	for path, proj := range sp {
+		if len(proj["mcpServers"]) == 0 || string(proj["mcpServers"]) == "{}" {
+			continue
+		}
+		if dp[path] == nil {
+			dp[path] = map[string]json.RawMessage{}
+		}
+		if mergeServers(dp[path], proj) {
+			pchanged = true
+		}
+	}
+	if pchanged {
+		b, _ := json.Marshal(dp)
+		dst["projects"] = b
+	}
+	return changed || pchanged
+}
+
+// mergeServers: dst["mcpServers"] gets every server of src["mcpServers"].
+func mergeServers(dst, src map[string]json.RawMessage) bool {
+	var s, d map[string]json.RawMessage
+	if json.Unmarshal(src["mcpServers"], &s) != nil || len(s) == 0 {
+		return false
+	}
+	_ = json.Unmarshal(dst["mcpServers"], &d)
+	if d == nil {
+		d = map[string]json.RawMessage{}
+	}
+	changed := false
+	for k, v := range s {
+		if string(d[k]) != string(v) {
+			d[k] = v
+			changed = true
+		}
+	}
+	if changed {
+		b, _ := json.Marshal(d)
+		dst["mcpServers"] = b
+	}
+	return changed
+}
+
+// syncProfileMCP brings main's MCP servers into profile p. Best effort: any read or
+// parse problem just skips (a claude run may be writing the file at that moment).
+func syncProfileMCP(p Profile) {
+	if p.ID == mainProfileID || p.Dir == "" {
+		return
+	}
+	mcpSyncMu.Lock()
+	defer mcpSyncMu.Unlock()
+	sb, err := os.ReadFile(mainClaudeJSON())
+	if err != nil {
+		return
+	}
+	var src map[string]json.RawMessage
+	if json.Unmarshal(sb, &src) != nil {
+		return
+	}
+	dstPath := filepath.Join(p.Dir, ".claude.json")
+	dst := map[string]json.RawMessage{}
+	if db, err := os.ReadFile(dstPath); err == nil {
+		if json.Unmarshal(db, &dst) != nil {
+			return // never overwrite a file we can't read
+		}
+	} else if !os.IsNotExist(err) {
+		return
+	}
+	if !mergeMCP(dst, src) {
+		return
+	}
+	b, err := json.MarshalIndent(dst, "", "  ")
+	if err != nil {
+		return
+	}
+	tmp := dstPath + ".cpui-tmp"
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		_ = os.Rename(tmp, dstPath)
+	}
 }

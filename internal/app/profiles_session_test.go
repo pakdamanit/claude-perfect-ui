@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,5 +73,47 @@ func TestRunErrorInfo(t *testing.T) {
 	}
 	if sessionProfileInfo("bad")["error"] == nil {
 		t.Error("bad sid accepted")
+	}
+}
+
+func TestSyncProfileMCP(t *testing.T) {
+	h := fakeHome(t)
+	write(t, filepath.Join(h, ".claude.json"), `{"oauthAccount":{"emailAddress":"main@x"},
+	 "mcpServers":{"playwright":{"command":"npx"},"chrome-devtools":{"command":"cd"}},
+	 "projects":{"/p":{"mcpServers":{"seo":{"url":"u"}},"lastCost":1},"/q":{"mcpServers":{}}}}`)
+	p, _ := createProfile("Work")
+	pj := filepath.Join(p.Dir, ".claude.json")
+	write(t, pj, `{"oauthAccount":{"emailAddress":"work@x"},"mcpServers":{"own":{"command":"x"},"playwright":{"command":"old"}},
+	 "projects":{"/p":{"hasTrustDialogAccepted":true}}}`)
+	syncProfileMCP(p)
+	b, _ := os.ReadFile(pj)
+	var got struct {
+		OAuth    struct{ EmailAddress string } `json:"oauthAccount"`
+		MCP      map[string]map[string]string  `json:"mcpServers"`
+		Projects map[string]map[string]any     `json:"projects"`
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.OAuth.EmailAddress != "work@x" {
+		t.Error("login touched")
+	}
+	if got.MCP["playwright"]["command"] != "npx" || got.MCP["chrome-devtools"] == nil || got.MCP["own"] == nil {
+		t.Errorf("servers: %v", got.MCP)
+	}
+	if got.Projects["/p"]["hasTrustDialogAccepted"] != true || got.Projects["/p"]["mcpServers"] == nil {
+		t.Errorf("project /p: %v", got.Projects["/p"])
+	}
+	if _, ok := got.Projects["/q"]; ok {
+		t.Error("empty project copied")
+	}
+	if fi, _ := os.Stat(pj); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode().Perm())
+	}
+	// unreadable profile file is never overwritten
+	write(t, pj, "{broken")
+	syncProfileMCP(p)
+	if b, _ := os.ReadFile(pj); string(b) != "{broken" {
+		t.Error("broken file overwritten")
 	}
 }
