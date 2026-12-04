@@ -6,7 +6,9 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"mime"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -325,8 +327,11 @@ func shellProxyEnv() map[string]string {
 // ---------- background runs: `claude -p --resume <sid>` with no terminal ----------
 
 type bgRun struct {
-	cmd  *exec.Cmd
-	done chan struct{}
+	cmd     *exec.Cmd
+	done    chan struct{}
+	log     string // log file and its size when this run started,
+	logFrom int64  // to read only this run's output
+	profile string
 }
 
 func (r *bgRun) running() bool {
@@ -531,6 +536,11 @@ func bgSendNow(sid string, idx int) bool {
 // turn (like Claude Code does): each extra turn would read the whole conversation again.
 func bgAfter(sid string, r *bgRun) {
 	<-r.done
+	if r.cmd.ProcessState != nil && !r.cmd.ProcessState.Success() {
+		if kind := classifyRunError(readLogFrom(r.log, r.logFrom)); kind != "" {
+			setRunError(sid, kind, r.profile)
+		}
+	}
 	bgMu.Lock()
 	defer bgMu.Unlock()
 	if bgProcs[sid] != r {
@@ -553,51 +563,66 @@ func startBg(sid, text string, paths []string) (bool, string) {
 	if exe == "" {
 		return false, "no_claude"
 	}
-	// no terminal to paste into: name each picture the way Claude Code does
-	prompt := text
+	// pictures go in as real image blocks (stream-json on stdin), like a terminal paste:
+	// Claude sees them at once, with no extra Read step that re-reads the whole chat
+	var stdinMsg []byte
 	if len(paths) > 0 {
-		ls := make([]string, len(paths))
-		for i, p := range paths {
-			ls[i] = "[Image: source: " + p + "]"
+		content := []any{}
+		if text != "" {
+			content = append(content, map[string]any{"type": "text", "text": text})
 		}
-		prompt += "\n\n" + strings.Join(ls, "\n")
+		for _, p := range paths {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			mt := mime.TypeByExtension(strings.ToLower(filepath.Ext(p)))
+			if mt == "" {
+				mt = "image/png"
+			}
+			content = append(content, map[string]any{"type": "image", "source": map[string]any{
+				"type": "base64", "media_type": mt, "data": base64.StdEncoding.EncodeToString(b)}})
+		}
+		stdinMsg, _ = json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+		stdinMsg = append(stdinMsg, '\n')
 	}
 	args := []string{"-p"}
 	if mode := cliMode(bgMode(sid)); permModeRx.MatchString(mode) {
 		args = append(args, "--permission-mode", mode)
 	}
 	if fresh {
-		args = append(args, "--session-id", sid, prompt) // first turn of a new session
+		args = append(args, "--session-id", sid) // first turn of a new session
 	} else {
-		args = append(args, "--resume", sid, prompt)
+		args = append(args, "--resume", sid)
+	}
+	if stdinMsg != nil {
+		args = append(args, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+	} else {
+		args = append(args, text)
 	}
 	logdir := filepath.Join(Base, "bg")
 	if err := os.MkdirAll(logdir, 0o755); err != nil {
 		return false, "start: " + err.Error()
 	}
-	log, err := os.OpenFile(filepath.Join(logdir, sid+".log"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	logPath := filepath.Join(logdir, sid+".log")
+	logFrom := logSize(logPath)
+	log, err := os.OpenFile(logPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return false, "start: " + err.Error()
 	}
-	env := []string{}
-	for _, kv := range os.Environ() {
-		k, _, _ := strings.Cut(kv, "=")
-		if !proxyKeys[k] && k != "PATH" {
-			env = append(env, kv)
-		}
-	}
-	for k, v := range shellProxyEnv() {
-		env = append(env, k+"="+v)
-	}
-	env = append(env, "PATH="+filepath.Dir(exe)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	prof := sessionProfile(sid)
 	c := exec.Command(exe, args...)
-	c.Dir, c.Env, c.Stdout, c.Stderr = cwd, env, log, log
+	c.Dir, c.Env, c.Stdout, c.Stderr = cwd, claudeEnv(exe, prof), log, log
+	if stdinMsg != nil {
+		c.Stdin = bytes.NewReader(stdinMsg)
+	}
 	detach(c)
 	if err := c.Start(); err != nil {
 		log.Close()
 		return false, "start: " + runeCut(err.Error(), 120)
 	}
-	r := &bgRun{c, make(chan struct{})}
+	clearRunError(sid)
+	r := &bgRun{cmd: c, done: make(chan struct{}), log: logPath, logFrom: logFrom, profile: prof.ID}
 	go func() { _ = c.Wait(); log.Close(); close(r.done) }()
 	bgProcs[sid] = r
 	go bgAfter(sid, r)
@@ -608,10 +633,15 @@ func startBg(sid, text string, paths []string) (bool, string) {
 
 // newSession starts a brand-new session in a project folder with its first prompt,
 // in the background (`claude -p --session-id`): no terminal window at all.
-func newSession(cwd, text string, images []any) (int, map[string]any) {
+func newSession(cwd, text string, images []any, profile string) (int, map[string]any) {
 	text = cleanPrompt(text)
 	if !knownCwds()[cwd] || !isDir(cwd) {
 		return 400, map[string]any{"error": "unknown project"}
+	}
+	if profile != "" {
+		if _, ok := profileByID(profile); !ok {
+			return 400, map[string]any{"error": "unknown profile"}
+		}
 	}
 	paths, err := saveImages(images)
 	if err != nil {
@@ -621,6 +651,11 @@ func newSession(cwd, text string, images []any) (int, map[string]any) {
 		return 400, map[string]any{"error": "missing text"}
 	}
 	sid := newUUID()
+	if profile != "" {
+		if _, err := setSessionProfile(sid, profile); err != nil {
+			return 500, map[string]any{"error": err.Error()}
+		}
+	}
 	bgMu.Lock()
 	bgNew[sid] = cwd
 	ok, info := startBg(sid, text, paths)
@@ -636,7 +671,7 @@ func newSession(cwd, text string, images []any) (int, map[string]any) {
 
 // sendPrompt types into the session's terminal tab, or runs it in the background.
 // Returns (http code, result) with the same shape the page expects.
-func sendPrompt(sid, text string, images []any) (int, map[string]any) {
+func sendPrompt(sid, text string, images []any, profile string) (int, map[string]any) {
 	text = cleanPrompt(text)
 	paths, err := saveImages(images)
 	if err != nil {
@@ -645,7 +680,18 @@ func sendPrompt(sid, text string, images []any) (int, map[string]any) {
 	if !sid36Rx.MatchString(sid) || (text == "" && len(paths) == 0) {
 		return 400, map[string]any{"error": "missing session or text"}
 	}
+	prof, err := pickProfile(sid, profile)
+	if err != nil {
+		return 400, map[string]any{"error": "unknown profile"}
+	}
 	tty := sessionTty(sid)
+	if tty != "" && IsMac && itermInstalled() {
+		// open in a terminal under another account: restart that tab with this profile first
+		if cur := runningProfile(liveSessions()[sid]); cur != "" && cur != prof.ID {
+			go switchAndSend(sid, prof, text, paths)
+			return 200, map[string]any{"ok": true, "switching": prof.ID}
+		}
+	}
 	if tty == "" || !IsMac {
 		// no open terminal (tab closed, no iTerm, Linux, Windows): run it in the background
 		ok, info := runBackground(sid, text, paths)
@@ -684,7 +730,7 @@ func sendPrompt(sid, text string, images []any) (int, map[string]any) {
 
 // launch: new session in cwd (sid empty), or resume / focus session sid.
 // bg: don't bring iTerm to the front. fork: start a copy (--fork-session) in a new tab.
-func launch(cwd, sid string, bg, fork bool) (bool, string) {
+func launch(cwd, sid string, bg, fork bool, profile string) (bool, string) {
 	if !knownCwds()[cwd] || !isDir(cwd) {
 		return false, "unknown project"
 	}
@@ -711,13 +757,28 @@ func launch(cwd, sid string, bg, fork bool) (bool, string) {
 		}
 		args = []string{"focus", tty}
 	} else {
-		cmd := "claude"
+		prof := mainProfile()
+		switch {
+		case profile != "":
+			p, ok := profileByID(profile)
+			if !ok {
+				return false, "unknown profile"
+			}
+			prof = p
+			if sid != "" && !fork {
+				_, _ = setSessionProfile(sid, p.ID)
+			}
+		case sid != "":
+			prof = sessionProfile(sid)
+		}
+		cargs := ""
 		if sid != "" {
-			cmd += " --resume " + sid
+			cargs = "--resume " + sid
 			if fork {
-				cmd += " --fork-session"
+				cargs += " --fork-session"
 			}
 		}
+		cmd := claudeCmd(prof, cargs)
 		if !IsMac || !itermInstalled() {
 			return openTerminalWith(cwd, cmd)
 		}
@@ -752,6 +813,11 @@ func launch(cwd, sid string, bg, fork bool) (bool, string) {
 // reloadSession restarts Claude Code for a session in its own terminal tab, so settings,
 // hooks, skills, MCP servers and CLAUDE.md load fresh with the full history.
 func reloadSession(sid string) (int, map[string]any) {
+	return restartInTab(sid, sessionProfile(sid))
+}
+
+// restartInTab restarts a session's terminal tab under profile prof.
+func restartInTab(sid string, prof Profile) (int, map[string]any) {
 	if !uuidStrictRx.MatchString(sid) {
 		return 400, map[string]any{"error": "bad session"}
 	}
@@ -780,7 +846,7 @@ func reloadSession(sid string) (int, map[string]any) {
 		time.Sleep(500 * time.Millisecond)
 	}
 	time.Sleep(400 * time.Millisecond) // let the shell print its prompt
-	cmd := "cd " + shQuote(cwd) + " && claude --resume " + sid
+	cmd := "cd " + shQuote(cwd) + " && " + claudeCmd(prof, "--resume "+sid)
 	if out, _, _ := osascript(typeScript, 15*time.Second, tty, cmd); out == "ok" {
 		return 200, map[string]any{"ok": true, "how": "reloaded"}
 	}
