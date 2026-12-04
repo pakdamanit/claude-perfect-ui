@@ -205,7 +205,7 @@ function Panel({ u: all }){
 }
 
 export function UsageGauge(){
-  useStore(['usage', 'lang', 'acct']);
+  useStore(['usage', 'lang', 'acct', 'pinGauge']);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -217,7 +217,7 @@ export function UsageGauge(){
     document.addEventListener('click', off); document.addEventListener('keydown', esc);
     return () => { clearTimeout(again); clearInterval(id); document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
   }, [open]);
-  // keep --hdr-h = the top bar's height, so the gauge can stay on screen while the bar hides (viewer.css)
+  // keep --hdr-h = the top bar's height, so a pinned gauge (setting) can stay on screen while the bar hides
   useEffect(() => {
     const hdr = ref.current && ref.current.closest('header'); if (!hdr || !window.ResizeObserver) return;
     const ro = new ResizeObserver(() => hdr.style.setProperty('--hdr-h', hdr.offsetHeight + 'px')); ro.observe(hdr);
@@ -230,7 +230,7 @@ export function UsageGauge(){
       + ' — ' + t('click for details')
     : t('Plan usage');
   const acctCol = curName ? (split(Store.get('usage'), Store.get('acct')).cur || {}).color || acctColor(0) : '';
-  return html`<div class="ug-wrap" ref=${ref} style=${acctCol ? '--acct:' + acctCol : ''}>
+  return html`<div class=${'ug-wrap' + (Store.get('pinGauge') ? ' pinned' : '')} ref=${ref} style=${acctCol ? '--acct:' + acctCol : ''}>
     <button class=${'ug-btn tip-r' + (acctCol ? ' is-acct' : '') + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>

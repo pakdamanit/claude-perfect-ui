@@ -51,6 +51,7 @@ const SWITCHES_BEH = [
   ['groupTabs', 'Group tabs by project', 'Tabs of the same folder sit together. Right-click a tab or group for colors'],
   ['autoScroll', 'Stick to latest', 'Keep the newest message in view'],
   ['autoHide', 'Hide top bar on scroll', 'Bar hides while you scroll down'],
+  ['pinGauge', 'Keep usage gauge on screen', 'When the top bar hides, the usage gauge stays at the top right'],
 ];
 const KEYS = [['J', 'Next prompt of yours'], ['K', 'Previous prompt of yours'], ['T', 'Show / hide tool calls'], ['F', 'Replies in Farsi on / off'],
   ['G', 'Jump to latest message'], ...(window.TABS_TOP_ENABLED !== false ? [['B', 'Tabs: top / sidebar']] : []),['+ −', 'Text size'], ['?', 'Open settings'], ['Esc', 'Close panel / preview']];
