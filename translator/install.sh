@@ -15,9 +15,15 @@ VENV="$HOME_DIR/venv"
 # quickmt en-fa: FLORES-200 en->fa chrF 54.1 / BLEU 26.2 (NLLB-200 600M: 49.6 / 20.6), ~400 MB
 MODEL_NAME="quickmt-en-fa"
 MODEL_DIR="$HOME_DIR/models/$MODEL_NAME"
-MODEL_URL="https://huggingface.co/quickmt/quickmt-en-fa/resolve/main"
-MODEL_SHA256="ed71bb84740363f63d21a2b626e6b3440e39e5653d21768d4a59f30cd8eb73f1"   # model.bin
-MODEL_FILES="config.json source_vocabulary.json target_vocabulary.json src.spm.model tgt.spm.model"
+# pinned to one commit, every file checked against its SHA-256
+MODEL_REV="e6b227180baab6a3e3ca9a07e08c96debb40bbe7"
+MODEL_URL="https://huggingface.co/quickmt/quickmt-en-fa/resolve/$MODEL_REV"
+MODEL_SUMS="ed71bb84740363f63d21a2b626e6b3440e39e5653d21768d4a59f30cd8eb73f1  model.bin
+66edc5d58ceb812a41b4b784497001f815c35400884f40984b19de29e1bc3d69  config.json
+d77f59608efb9961c1648e967306c1f82bc46efc7592de87d9857764a42a9e76  source_vocabulary.json
+2a7940f6f06ef49a59e2941fce9de0017cd47fe661d4cf8855f9982f43f68cda  target_vocabulary.json
+8595a973d0f43dd25225a0eb3411ffbdf8ae4736e41d800995b1d25ac2c6019a  src.spm.model
+6aedb8783f67ae6310ebe5f9c0798f6fcdf7bfcff877d548d039d7bc53ca6548  tgt.spm.model"
 PORT="${FA_TRANSLATOR_PORT:-8789}"
 VIEWER_PORT="${RTL_VIEWER_PORT:-8787}"
 LOG="$HOME_DIR/translator.log"
@@ -70,25 +76,28 @@ if [ ! -x "$VENV/bin/python" ]; then "$PY" -m venv "$VENV"; ok "Created $VENV"; 
 "$VENV/bin/pip" install -q --disable-pip-version-check -r "$SRC/requirements.txt"
 ok "Packages ready (CTranslate2, SentencePiece)"
 
-# ---------- 2. model (one download, ~400 MB; checked against its published SHA-256) ----------
-sha() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1 || sha256sum "$1" | cut -d' ' -f1; }
-if [ -f "$MODEL_DIR/model.bin" ] && [ "$(sha "$MODEL_DIR/model.bin")" = "$MODEL_SHA256" ]; then
-  ok "Model already present"
+# ---------- 2. model (one download, ~400 MB; pinned commit, every file checked) ----------
+sha() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1; }
+all_ok() {  # all_ok <dir>: every file present with its published checksum
+  echo "$MODEL_SUMS" | while read -r sum f; do [ -f "$1/$f" ] && [ "$(sha "$1/$f")" = "$sum" ] || exit 1; done
+}
+if all_ok "$MODEL_DIR"; then
+  ok "Model already present (checksums verified)"
 else
-  mkdir -p "$MODEL_DIR"
-  for f in $MODEL_FILES; do
-    curl -fsSL --retry 3 --max-time 300 -o "$MODEL_DIR/$f" "$MODEL_URL/$f" || die "Download of $f failed. Check your network."
-  done
+  STAGE="$HOME_DIR/models/.$MODEL_NAME.download"   # kept between runs so a broken download resumes
+  mkdir -p "$STAGE"
   info "Downloading the en→fa model (one time, ~400 MB) …"
-  got=""
-  for _ in 1 2 3; do   # resume a broken download; a wrong checksum starts over
-    curl -fL --retry 3 -C - -o "$MODEL_DIR/model.bin.part" "$MODEL_URL/model.bin" || { sleep 3; continue; }
-    if [ "$(sha "$MODEL_DIR/model.bin.part")" = "$MODEL_SHA256" ]; then got=1; break; fi
-    rm -f "$MODEL_DIR/model.bin.part"
+  for _ in 1 2 3; do
+    echo "$MODEL_SUMS" | while read -r sum f; do
+      [ -f "$STAGE/$f" ] && [ "$(sha "$STAGE/$f")" = "$sum" ] && continue
+      curl -fL --retry 3 -sS -C - -o "$STAGE/$f" "$MODEL_URL/$f" || true
+      [ "$(sha "$STAGE/$f" 2>/dev/null)" = "$sum" ] || rm -f "$STAGE/$f"   # corrupt: start that file over
+    done
+    all_ok "$STAGE" && break
   done
-  [ -n "$got" ] || die "Model download failed or was corrupted. Run install.sh again."
-  mv -f "$MODEL_DIR/model.bin.part" "$MODEL_DIR/model.bin"
-  ok "Model installed in $MODEL_DIR"
+  all_ok "$STAGE" || die "Model download failed or did not match its checksums. Run install.sh again."
+  rm -rf "$MODEL_DIR"; mv "$STAGE" "$MODEL_DIR"
+  ok "Model installed in $MODEL_DIR (checksums verified)"
 fi
 
 # ---------- 3. tests ----------
