@@ -20,7 +20,7 @@ on run argv
   set cmd to "cd " & quoted form of (item 2 of argv) & " && clear"
   if (count of argv) > 2 then set cmd to "cd " & quoted form of (item 2 of argv) & " && " & (item 3 of argv)
   if theApp is "iterm" then
-    tell application "iTerm2"
+    tell application id "com.googlecode.iterm2"
       activate
       set w to (create window with default profile)
       delay 0.6
@@ -65,7 +65,7 @@ func openApps() map[string]any {
 	switch {
 	case IsMac:
 		osName, files, term = "mac", "finder", "terminal"
-		if isDir(openAppsMac["iterm"]) {
+		if itermInstalled() {
 			term = "iterm"
 		}
 	case IsWin:
@@ -101,7 +101,7 @@ func openTerminalWith(cwd, cmd string) (bool, string) {
 	switch {
 	case IsMac:
 		which := "terminal"
-		if isDir(openAppsMac["iterm"]) {
+		if itermInstalled() {
 			which = "iterm"
 		}
 		var out, er string
@@ -205,7 +205,7 @@ func openIn(cwd, app, sid string) (int, map[string]any) {
 			}
 		} else {
 			which := "terminal"
-			if isDir(openAppsMac["iterm"]) {
+			if itermInstalled() {
 				which = "iterm"
 			}
 			if _, er, err := osascript(openTermScript, 15*time.Second, which, cwd); err != nil {

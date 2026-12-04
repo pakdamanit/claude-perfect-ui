@@ -33,8 +33,8 @@ on run argv
   set esc to ASCII character 27
   set imgs to {}
   if (count of argv) > 2 then set imgs to items 3 thru -1 of argv
-  if application "iTerm2" is not running then return "notfound"
-  tell application "iTerm2"
+  if application id "com.googlecode.iterm2" is not running then return "notfound"
+  tell application id "com.googlecode.iterm2"
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
@@ -64,7 +64,7 @@ const launchScript = `
 on run argv
   set mode to item 1 of argv
   set arg to item 2 of argv
-  tell application "iTerm2"
+  tell application id "com.googlecode.iterm2"
     -- "newbg": open the tab but leave iTerm behind the viewer (no activate)
     if mode is not "newbg" then activate
     if mode is "focus" then
@@ -99,8 +99,8 @@ const typeScript = `
 on run argv
   set theTty to item 1 of argv
   set theText to item 2 of argv
-  if application "iTerm2" is not running then return "notfound"
-  tell application "iTerm2"
+  if application id "com.googlecode.iterm2" is not running then return "notfound"
+  tell application id "com.googlecode.iterm2"
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
