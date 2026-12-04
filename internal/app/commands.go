@@ -43,7 +43,7 @@ func frontmatter(path string) map[string]string {
 		for _, line := range strings.Split(head[m[2]:m[3]], "\n") {
 			k, v, _ := strings.Cut(line, ":")
 			k, v = strings.TrimSpace(k), strings.Trim(strings.TrimSpace(v), `"'`)
-			if (k == "name" || k == "description") && v != "" {
+			if (k == "name" || k == "description" || k == "user-invocable") && v != "" {
 				meta[k] = v
 			}
 		}
@@ -166,6 +166,7 @@ type cmdItem struct {
 	Kind string `json:"kind"`
 	Src  string `json:"src"`
 	Uses int    `json:"uses"`
+	Term bool   `json:"term,omitempty"` // works only in a terminal tab, not in a background run
 }
 
 func listCommands(sid string) []cmdItem {
@@ -179,8 +180,19 @@ func listCommands(sid string) []cmdItem {
 		if !isDir(root) {
 			return
 		}
-		sk := filepath.Join(root, "skills")
-		if ents, err := os.ReadDir(sk); err == nil {
+		// one skill folder (has SKILL.md), or a folder of skill folders
+		skillsIn := func(sk string) {
+			// Claude names a skill by its folder (not the name: line), and hides user-invocable: false
+			if f := filepath.Join(sk, "SKILL.md"); isFile(f) {
+				if fm := frontmatter(f); fm["user-invocable"] != "false" {
+					add(prefix+filepath.Base(sk), fm["description"], kind, src)
+				}
+				return
+			}
+			ents, err := os.ReadDir(sk)
+			if err != nil {
+				return
+			}
 			names := make([]string, 0, len(ents))
 			for _, e := range ents {
 				names = append(names, e.Name())
@@ -189,17 +201,39 @@ func listCommands(sid string) []cmdItem {
 			for _, d := range names {
 				f := filepath.Join(sk, d, "SKILL.md")
 				if isFile(f) {
-					fm := frontmatter(f)
-					n := fm["name"]
-					if n == "" {
-						n = d
+					if fm := frontmatter(f); fm["user-invocable"] != "false" {
+						add(prefix+d, fm["description"], kind, src)
 					}
-					add(prefix+n, fm["description"], kind, src)
 				}
 			}
 		}
-		cm := filepath.Join(root, "commands")
-		if isDir(cm) {
+		skillsIn(filepath.Join(root, "skills"))
+		// plugins can point to other places in .claude-plugin/plugin.json ("skills": "./x" or ["./x", ...])
+		cmdDirs := []string{filepath.Join(root, "commands")}
+		if kind == "plugin" {
+			var man map[string]any
+			if b, err := os.ReadFile(filepath.Join(root, ".claude-plugin", "plugin.json")); err == nil && json.Unmarshal(b, &man) == nil {
+				paths := func(v any) []string {
+					var out []string
+					for _, x := range append([]any{v}, arr(v)...) {
+						if p, _ := x.(string); p != "" {
+							if full := filepath.Join(root, p); strings.HasPrefix(full, root) {
+								out = append(out, full)
+							}
+						}
+					}
+					return out
+				}
+				for _, d := range paths(man["skills"]) {
+					skillsIn(d)
+				}
+				cmdDirs = append(cmdDirs, paths(man["commands"])...)
+			}
+		}
+		for _, cm := range cmdDirs {
+			if !isDir(cm) {
+				continue
+			}
 			var files []string
 			filepath.WalkDir(cm, func(p string, e os.DirEntry, err error) error {
 				if err == nil && !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
@@ -215,8 +249,11 @@ func listCommands(sid string) []cmdItem {
 			}
 		}
 	}
+	// project skills: the session folder's .claude, then each parent folder's (not ~/.claude: that's "you")
 	if cwd := sessionCwdFromIndex(sid); cwd != "" {
-		scan(filepath.Join(cwd, ".claude"), "project", "", "project")
+		for d := filepath.Clean(cwd); d != Home && d != filepath.Dir(d); d = filepath.Dir(d) {
+			scan(filepath.Join(d, ".claude"), "project", "", "project")
+		}
 	}
 	scan(filepath.Join(Home, ".claude"), "skill", "", "you")
 	func() {
@@ -249,6 +286,41 @@ func listCommands(sid string) []cmdItem {
 	}()
 	for _, b := range builtins {
 		add(b[0], b[1], "builtin", "")
+	}
+	// Claude's own list for this folder is the truth: drop what it doesn't load, add what we
+	// can't see on disk (its bundled skills and commands). Our built-ins stay: Claude only
+	// lists the ones that work in -p, and a terminal tab has them all.
+	if cwd := sessionCwdFromIndex(sid); cwd != "" {
+		if cc, exact := claudeCommandList(cwd, sessionProfile(sid)); cc != nil && len(cc.Names) > 0 {
+			have := map[string]bool{}
+			for _, n := range cc.Names {
+				have[n] = true
+				// another folder's list: only Claude's bundled ones (no ':' plugin or folder skills)
+				if items[n] == nil && (exact || !cc.Skills[n] || strings.HasPrefix(n, "anthropic-skills:")) {
+					kind := "builtin"
+					if cc.Skills[n] {
+						kind = "skill"
+					}
+					add(n, cmdDesc[n], kind, "claude")
+				}
+			}
+			if exact {
+				for n, it := range items {
+					if !have[n] && it.Kind != "builtin" {
+						delete(items, n)
+					}
+				}
+			}
+			for n := range cc.Term {
+				add(n, cmdDesc[n], "builtin", "claude")
+				items[n].Term = true
+			}
+		}
+	}
+	for n, it := range items {
+		if termOnly[n] {
+			it.Term = true
+		}
 	}
 	counts := usageCountsNow()
 	out := make([]cmdItem, 0, len(items))

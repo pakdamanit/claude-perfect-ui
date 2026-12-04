@@ -106,6 +106,7 @@ function SlashMenu({ items, sel, st, slow, onPick, onHover, onRetry }){
         onMouseDown=${e => { e.preventDefault(); onPick(c); }} onMouseEnter=${() => onHover(i)}>
       <span class="co-name">/${c.name}</span>
       <span class=${'co-kind k-' + c.kind}>${t(KIND[c.kind] || c.kind)}</span>
+      ${c.term ? html`<span class="co-kind k-term" title=${t('Works only when the session is open in a terminal tab')}>${t('Terminal')}</span>` : null}
       ${c.uses ? html`<span class="co-uses" title=${t('Times you used it')}>${c.uses}×</span>` : null}
       <span class="co-desc" dir="auto">${c.kind === 'builtin' ? t(c.desc) : c.desc}</span>
     </div>`)}
@@ -415,6 +416,7 @@ export function Composer(){
     if ((!body && !imgs.length) || !sid || (busy && !retried)) return;
     // /login, /logout need a live prompt Claude can't get here: the viewer does them itself
     const acct = /^\/(login|logout)$/i.exec(body);
+    if (/^\/help$/i.test(body) && !imgs.length){ if (raw === undefined){ setText('/'); draftSet(sid, ''); } openSlash(); return true; }   // the menu is the help
     if (acct && !imgs.length){
       if (raw === undefined){ setText(''); draftSet(sid, ''); }
       accountCommand(sid, acct[1].toLowerCase(), (m, kind) => status(m, kind));
@@ -439,7 +441,17 @@ export function Composer(){
         setPend(p => p && { ...p, st: j.queued ? 'queued' : 'ok' }); pendT.current = setTimeout(() => setPend(null), 1800);
         if (body && memo[sid]) memo[sid].hist = [body, ...memo[sid].hist.filter(h => h !== body)];
         if (j.queued) loadQueue(sid);
+        else if (window.markPending) markPending(sid, body);   // keep it on screen until Claude writes it down
         status(j.switching ? 'Switching the terminal tab to the other account, then sending…' : j.queued ? 'Queued — it is sent when Claude finishes the current answer' : j.background ? 'Sent ✓ — running in the background' : 'Sent ✓', 'ok'); window.playSound && window.playSound('sent'); goLatest(); setBusy(false); return true;
+      } else if (j.error === 'clear'){
+        // /clear in a background session: start a fresh session in the same folder (what /clear does)
+        setPend(null); setBusy(false);
+        const row = sessions.find(s => s.sid === sid) || {};
+        if (row.cwd && window.TabActions) TabActions.newIn(row.cwd);
+        status('New session in this folder: type the first message', 'ok'); return true;
+      } else if (j.error === 'terminal_only'){
+        const m = t('/{cmd} works only in a terminal tab. Open this session in the terminal to use it.').replace('{cmd}', j.cmd || '');
+        status(m, 'warn'); fail(m);
       } else if (j.error === 'bad token' && !retried){ token = null; return send(raw, true); }   // server restarted: get the new token, try once more
       else { if (j.error === 'bad token') token = null; const m = SEND_ERR[j.error] || 'Could not send: ' + (j.error || r.status); status(m, 'err'); fail(m); }
     } catch (e) { status('Could not reach the viewer server.', 'err'); fail('Could not reach the viewer server.'); }
