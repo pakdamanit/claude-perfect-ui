@@ -26,6 +26,9 @@ func kill(pid int) error      { return syscall.Kill(pid, syscall.SIGKILL) }
 // interrupt sends Ctrl-C (SIGINT) to a detached child's whole process group.
 func interrupt(pid int) error { return syscall.Kill(-pid, syscall.SIGINT) }
 
+// killGroup stops a whole process group for good.
+func killGroup(pgid int) error { return syscall.Kill(-pgid, syscall.SIGKILL) }
+
 // sigint sends Ctrl-C to one process.
 func sigint(pid int) error { return syscall.Kill(pid, syscall.SIGINT) }
 

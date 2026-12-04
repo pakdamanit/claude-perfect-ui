@@ -17,3 +17,11 @@ func TestPendingQueue(t *testing.T) {
 		t.Fatalf("delivered message still listed: %v", got)
 	}
 }
+
+func TestEtimeSecs(t *testing.T) {
+	for in, want := range map[string]int{"00:07": 7, "02:05": 125, "01:00:00": 3600, "2-00:00:01": 172801} {
+		if got := etimeSecs(in); got != want {
+			t.Errorf("etimeSecs(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

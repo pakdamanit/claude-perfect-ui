@@ -54,6 +54,9 @@ func birthTime(p string) float64 {
 // interrupt: Windows has no SIGINT for a hidden child, so stop it.
 func interrupt(pid int) error { return terminate(pid) }
 
+// killGroup: no process groups here; stop the one process.
+func killGroup(pid int) error { return terminate(pid) }
+
 // sigint: no Ctrl-C for another hidden process on Windows, so stop it.
 func sigint(pid int) error { return terminate(pid) }
 

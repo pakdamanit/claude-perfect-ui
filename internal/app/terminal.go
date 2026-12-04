@@ -529,6 +529,95 @@ func stopTurn(sid string) bool {
 	return stopped
 }
 
+// bgTool: stop waiting for the running shell command.
+// A terminal session gets Ctrl+B (Claude Code's own "run in background").
+// A background run (claude -p) can't be asked to do that, so only the command
+// is stopped: its shell runs in its own process group, Claude gets the result
+// (exit 130) and goes on with the turn. how = "background" | "stopped".
+func bgTool(sid string) (bool, string) {
+	if !sessionBusy(sid) {
+		return false, ""
+	}
+	if tty := sessionTty(sid); tty != "" && IsMac {
+		out, _ := sendKeys(tty, []int{2})
+		return out == "ok", "background"
+	}
+	var owners []int
+	bgMu.Lock()
+	if r := bgProcs[sid]; r != nil && r.running() {
+		owners = append(owners, r.cmd.Process.Pid)
+	}
+	bgMu.Unlock()
+	if len(owners) == 0 {
+		owners = strayRuns(sid)
+	}
+	stopped := false
+	for _, pid := range toolShells(owners) {
+		if interrupt(pid) == nil {
+			stopped = true
+			go func(pg int) {
+				time.Sleep(3 * time.Second)
+				if pidAlive(pg) {
+					_ = killGroup(pg)
+				}
+			}(pid)
+		}
+	}
+	return stopped, "stopped"
+}
+
+// toolShells: the newest Bash-tool shell started by these claude pids (the command
+// the turn is waiting on; older ones are background tasks Claude started on purpose).
+// Claude Code runs each command as `<shell> -c … shell-snapshots/… eval '…'` leading
+// its own process group.
+func toolShells(owners []int) []int {
+	if len(owners) == 0 || IsWin {
+		return nil
+	}
+	own := map[int]bool{}
+	for _, p := range owners {
+		own[p] = true
+	}
+	best, bestAge := 0, -1
+	for _, l := range psLines("-axo", "pid=,ppid=,pgid=,etime=,args=") {
+		f := strings.Fields(l)
+		if len(f) < 5 {
+			continue
+		}
+		pid, e1 := strconv.Atoi(f[0])
+		ppid, e2 := strconv.Atoi(f[1])
+		pgid, e3 := strconv.Atoi(f[2])
+		if e1 != nil || e2 != nil || e3 != nil || !own[ppid] || pgid != pid {
+			continue
+		}
+		if !strings.Contains(l, "shell-snapshots") && !strings.Contains(l, "__CLAUDE_CODE") {
+			continue
+		}
+		if age := etimeSecs(f[3]); bestAge < 0 || age < bestAge {
+			best, bestAge = pid, age
+		}
+	}
+	if best == 0 {
+		return nil
+	}
+	return []int{best}
+}
+
+// etimeSecs: ps etime "[[dd-]hh:]mm:ss" in seconds.
+func etimeSecs(s string) int {
+	days := 0
+	if d, rest, ok := strings.Cut(s, "-"); ok {
+		days, _ = strconv.Atoi(d)
+		s = rest
+	}
+	n := 0
+	for _, part := range strings.Split(s, ":") {
+		v, _ := strconv.Atoi(part)
+		n = n*60 + v
+	}
+	return days*86400 + n
+}
+
 // strayRuns: pids of `claude -p … --resume <sid>` processes (Unix; uses ps).
 func strayRuns(sid string) []int {
 	var pids []int
@@ -715,6 +804,8 @@ func newSession(cwd, text string, images []any, profile string) (int, map[string
 	return 200, map[string]any{"ok": true, "background": true, "sid": sid}
 }
 
+var slashCmdRx = regexp.MustCompile(`^/([A-Za-z][\w-]*)(?:\s|$)`)
+
 // sendPrompt types into the session's terminal tab, or runs it in the background.
 // Returns (http code, result) with the same shape the page expects.
 func sendPrompt(sid, text string, images []any, profile string) (int, map[string]any) {
@@ -739,7 +830,18 @@ func sendPrompt(sid, text string, images []any, profile string) (int, map[string
 		}
 	}
 	if tty == "" || !IsMac {
-		// no open terminal (tab closed, no iTerm, Linux, Windows): run it in the background
+		// no open terminal (tab closed, no iTerm, Linux, Windows): run it in the background.
+		// Some built-in commands do nothing in a background run: say so instead of a silent no-op.
+		if len(paths) == 0 {
+			if m := slashCmdRx.FindStringSubmatch(text); m != nil {
+				switch cmd := strings.ToLower(m[1]); {
+				case cmd == "clear" || cmd == "new" || cmd == "reset":
+					return 409, map[string]any{"error": "clear"} // the page starts a new session instead
+				case termOnly[cmd]:
+					return 409, map[string]any{"error": "terminal_only", "cmd": cmd}
+				}
+			}
+		}
 		ok, info := runBackground(sid, text, paths)
 		if !ok {
 			return 409, map[string]any{"error": info}

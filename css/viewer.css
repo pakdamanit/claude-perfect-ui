@@ -527,7 +527,7 @@ body.rtlui .cmp-menu{ direction:rtl; font-family:'Inter Variable','Vazirmatn',sy
 .co-name{ font-family:var(--font-mono); font-size:13px; color:var(--text); font-weight:600; white-space:nowrap; }
 .co-kind{ font-size:10.5px; padding:1px 6px; border-radius:6px; background:var(--surface-3); color:var(--muted); white-space:nowrap; }
 .cmp-opt.on .co-kind{ background:var(--surface); }
-.co-kind.k-builtin{ color:var(--blue-t); } .co-kind.k-plugin{ color:var(--purple-t); } .co-kind.k-project{ color:var(--green-t); }
+.co-kind.k-term{ color:var(--orange-t, var(--muted)); } .co-kind.k-builtin{ color:var(--blue-t); } .co-kind.k-plugin{ color:var(--purple-t); } .co-kind.k-project{ color:var(--green-t); }
 .co-uses{ font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
 .co-desc{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .cmp-empty{ padding:10px; font-size:13px; color:var(--dim); }
@@ -602,6 +602,8 @@ body.rtlui .img-broken{ direction:rtl; font-family:'Inter Variable','Vazirmatn',
 /* Claude is working */
 .working{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:6px 0 24px; color:var(--claude); font-size:13.5px; animation:faNew .2s ease-out; }
 .working[hidden]{ display:none; }
+.wk-bg{ font:inherit; font-size:11.5px; padding:2px 9px; border-radius:999px; border:1px solid var(--line, rgba(255,255,255,.14)); background:transparent; color:var(--dim); cursor:pointer; }
+.wk-bg:hover{ color:var(--claude); border-color:var(--claude); } .wk-bg:disabled{ opacity:.5; cursor:default; }
 .wk-lbl{ font-weight:600; } .wk-time{ direction:ltr; unicode-bidi:isolate; font-family:var(--font-mono); font-size:11.5px; color:var(--dim); font-variant-numeric:tabular-nums; } .wk-total{ opacity:.65; font-size:10.5px; }
 .wk-orb{ display:inline-flex; gap:4px; } .wk-orb i{ width:6px; height:6px; border-radius:50%; background:var(--claude); animation:wkDot 1.2s ease-in-out infinite; }
 .wk-orb i:nth-child(2){ animation-delay:.15s; } .wk-orb i:nth-child(3){ animation-delay:.3s; }

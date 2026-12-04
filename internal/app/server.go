@@ -266,6 +266,13 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			writeJSON(w, 200, map[string]any{"ok": stopTurn(sid)})
+		case truthy(body["bgtool"]):
+			if !sid36Rx.MatchString(sid) {
+				writeJSON(w, 400, map[string]any{"error": "bad session"})
+				return
+			}
+			ok, how := bgTool(sid)
+			writeJSON(w, 200, map[string]any{"ok": ok, "how": how})
 		case truthy(body["new"]):
 			code, res := newSession(str(body["cwd"]), str(body["text"]), arr(body["images"]), str(body["profile"]))
 			writeJSON(w, code, res)
