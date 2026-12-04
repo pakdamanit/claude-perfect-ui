@@ -196,3 +196,19 @@ func TestProfileEnv(t *testing.T) {
 		t.Errorf("got %v", e)
 	}
 }
+
+func TestParseAuthStatus(t *testing.T) {
+	in := "warning: something\n" + `{"loggedIn":true,"email":"a@b.c","subscriptionType":"max","orgName":"O",
+	 "loginExpiresAt":"2027-01-02T03:54:07.130Z","orgId":"secret-ish","apiKey":"sk-x"}`
+	got := parseAuthStatus([]byte(in))
+	want := AuthStatus{LoggedIn: true, Email: "a@b.c", Plan: "max", Org: "O", Expires: "2027-01-02T03:54:07.130Z"}
+	if got != want {
+		t.Errorf("got %+v", got)
+	}
+	if st := parseAuthStatus([]byte(`{"loggedIn":false,"loginExpiresAt":null}`)); st.LoggedIn || st.Error != "" {
+		t.Errorf("logged out: %+v", st)
+	}
+	if st := parseAuthStatus(nil); st.Error == "" {
+		t.Error("empty output gave no error")
+	}
+}
