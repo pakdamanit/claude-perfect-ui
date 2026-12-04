@@ -1170,9 +1170,16 @@ header.top .tab.sk-tab::after{ display:none; }
 .pchip .pc-path{ display:flex; min-width:0; overflow:hidden; white-space:nowrap; font-family:var(--font-mono); font-size:11.5px; direction:ltr; unicode-bidi:isolate; }
 .pchip .pc-head{ min-width:0; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
 .pchip .pc-tail{ flex:0 0 auto; color:var(--text-2); max-width:220px; overflow:hidden; text-overflow:ellipsis; }
-@media (min-width:761px){ header.top .pchip{ order:1; margin-top:8px; flex:0 1 auto; } }
+@media (min-width:761px){ header.top .pc-wrap{ order:1; margin-top:8px; flex:0 1 auto; } }
 /* phone: no room for the path — icon-only button; the full path shows at the top of the menu */
 @media (max-width:760px){ .pchip{ padding:0 7px; } .pchip .pc-path, .pchip svg:last-child{ display:none; } }
+.pc-wrap{ display:inline-flex; align-items:center; min-width:0; }
+.pc-wrap .pchip{ border-start-end-radius:0; border-end-end-radius:0; }
+.pc-wrap .pchip.pc-crumb + .pc-more{ border-color:transparent; }
+.pc-more{ display:inline-grid; place-items:center; flex:none; width:22px; height:30px; padding:0; cursor:pointer; color:var(--dim);
+  border-radius:0; border-start-end-radius:8px; border-end-end-radius:8px; background:transparent; border:1px solid var(--line); border-inline-start:0; }
+.pc-more:hover, .pc-more[aria-expanded="true"]{ background:var(--surface-2); border-color:var(--line-2); color:var(--text-2); }
+.pc-more:focus-visible{ outline:2px solid var(--accent, var(--text-2)); outline-offset:1px; }
 .pc-menu{ min-width:240px; max-width:min(380px, calc(100vw - 16px)); }
 .pc-menu .pc-mh{ font-family:var(--font-mono); font-weight:500; color:var(--muted); direction:ltr; text-align:start; word-break:break-all; padding:6px 10px 8px; }
 .pc-menu .pc-i{ display:flex; align-items:center; gap:10px; }
@@ -1314,7 +1321,7 @@ body.tabs-side #permRoot{ left:var(--side-w); }
   body:not(.tabs-side) header.top .pj-btn{ order:0; margin:10px 0 0 12px; align-self:flex-start; }
   body:not(.tabs-side) header.top > #tabs{ order:1; flex:1 1 0; min-width:0; padding-left:4px; }
   body:not(.tabs-side) header.top::before{ content:''; order:2; flex:0 0 100%; height:0; }
-  body:not(.tabs-side) header.top .pchip{ order:3; margin-inline-start:12px; }
+  body:not(.tabs-side) header.top .pc-wrap{ order:3; margin-inline-start:12px; }
   header.top > #agents{ order:4; }
   header.top .setwrap{ order:5; }
 }

@@ -1,8 +1,9 @@
 // claude-perfect-ui · project path chip + "Open folder" menu (Preact).
 // Chip sits right after the Projects button: ~/short/path, LTR, middle ellipsis (last folder stays visible).
-// Click → menu: Copy path · file manager (Finder / File Explorer / xdg-open) · terminal (iTerm2, Terminal, Windows Terminal, Linux terminal) · VS Code / Cursor / Zed (if installed) · Show session file.
+// Click → opens the folder in the terminal (iTerm2 / Terminal / Windows Terminal / Linux terminal); the ▾ part or a
+// right-click → menu: Copy path · file manager (Finder / File Explorer / xdg-open) · terminal (iTerm2, Terminal, Windows Terminal, Linux terminal) · VS Code / Cursor / Zed (if installed) · Show session file.
 // Opening goes through POST /open on the viewer server (token-protected, known project folders only).
-import { html, render, useStore, useEffect, useRef, t, Icon } from './lib.js';
+import { html, render, useStore, useState, useEffect, useRef, t, Icon } from './lib.js';
 
 const I = {
   ext: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
@@ -63,7 +64,7 @@ let host = null;
 function closeMenu(focusChip){
   if (!host) return;
   render(null, host); host.remove(); host = null;
-  document.querySelectorAll('.pchip[aria-expanded="true"]').forEach(b => { b.setAttribute('aria-expanded', 'false'); if (focusChip) b.focus(); });
+  document.querySelectorAll('.pc-more[aria-expanded="true"]').forEach(b => { b.setAttribute('aria-expanded', 'false'); if (focusChip) b.focus(); });
 }
 async function openMenu(chip){
   if (host){ closeMenu(); return; }
@@ -127,6 +128,7 @@ function PathMenu({ cwd, sid, anchor, apps }){
 
 export function PathChip(){
   useStore(['sessions', 'current', 'lang', 'tabsPos']);
+  const [, tickApps] = useState(0);
   const row = curRow(), cwd = row && row.cwd;
   useEffect(() => {
     // ⌘⇧O = open the current project in Finder (physical key, any layout)
@@ -135,6 +137,7 @@ export function PathChip(){
       const r = curRow(); if (!r || !r.cwd) return;
       e.preventDefault(); e.stopPropagation(); openIn('finder', r.cwd);
     };
+    getApps().then(() => tickApps(n => n + 1));   // label the tip with this machine's terminal
     document.addEventListener('keydown', k, true);
     return () => { document.removeEventListener('keydown', k, true); closeMenu(); };
   }, []);
@@ -147,12 +150,25 @@ export function PathChip(){
   const segs = parent.split('/');
   const head = segs.length > 2 ? '…/' : '', tail = segs.length > 2 ? segs[segs.length - 1] : parent;
   const crumb = tabsPos === 'side' && name;
-  return html`<button class=${'pchip' + (crumb ? ' pc-crumb' : '')} aria-haspopup="menu" aria-expanded="false" title=${cwd}
-      aria-label=${t('Project folder') + ': ' + cwd}
-      onClick=${e => { e.stopPropagation(); openMenu(e.currentTarget); }}
-      onKeyDown=${e => { if (e.key === 'ArrowDown' && !host){ e.preventDefault(); openMenu(e.currentTarget); } }}>
-    <bdi class="pc-path" dir="ltr"><span class="pc-head">${head}</span><span class="pc-tail">${tail}</span>${crumb
-      ? html`<span class="pc-sep">/</span><span class="pc-name">${name}</span>` : null}</bdi>
-    <${Icon} d=${I.ext} size=${11}/>
-  </button>`;
+  // main part: open a terminal in the folder (the default action); ▾ / right-click / ↓: the full menu
+  const more = el => el.closest('.pc-wrap').querySelector('.pc-more');
+  const term = async e => {
+    e.stopPropagation();
+    const a = await getApps();
+    if (a.terminal === false) openMenu(more(e.currentTarget));   // no terminal on this machine: show the menu instead
+    else if (await openIn('terminal', cwd)) say(TERMS[a.term] ? TERMS[a.term].replace('Open in ', '') + ' ✓' : 'Terminal ✓');
+  };
+  const tip = t(TERMS[(apps || {}).term] || 'Open in Terminal') + ' · ' + t('right-click for more');
+  return html`<span class=${'pc-wrap' + (crumb ? ' pc-crumb-w' : '')}>
+    <button class=${'pchip' + (crumb ? ' pc-crumb' : '')} title=${cwd + '\n' + tip} aria-label=${t('Project folder') + ': ' + cwd + ' — ' + tip}
+      onClick=${term}
+      onContextMenu=${e => { e.preventDefault(); e.stopPropagation(); openMenu(more(e.currentTarget)); }}
+      onKeyDown=${e => { if (e.key === 'ArrowDown' && !host){ e.preventDefault(); openMenu(more(e.currentTarget)); } }}>
+      <${Icon} d=${I.term} size=${13}/>
+      <bdi class="pc-path" dir="ltr"><span class="pc-head">${head}</span><span class="pc-tail">${tail}</span>${crumb
+        ? html`<span class="pc-sep">/</span><span class="pc-name">${name}</span>` : null}</bdi>
+    </button>
+    <button class="pc-more" aria-haspopup="menu" aria-expanded="false" aria-label=${t('More ways to open this folder')} data-tip=${t('More ways to open this folder')}
+      onClick=${e => { e.stopPropagation(); openMenu(e.currentTarget); }}><${Icon} d=${I.down} size=${12}/></button>
+  </span>`;
 }
