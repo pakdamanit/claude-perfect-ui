@@ -23,8 +23,8 @@ import (
 const screenScript = `
 on run argv
   set theTty to item 1 of argv
-  if application "iTerm2" is not running then return "notfound"
-  tell application "iTerm2"
+  if application id "com.googlecode.iterm2" is not running then return "notfound"
+  tell application id "com.googlecode.iterm2"
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
@@ -44,8 +44,8 @@ on run argv
   set AppleScript's text item delimiters to ","
   set codes to text items of (item 2 of argv)
   set AppleScript's text item delimiters to ""
-  if application "iTerm2" is not running then return "notfound"
-  tell application "iTerm2"
+  if application id "com.googlecode.iterm2" is not running then return "notfound"
+  tell application id "com.googlecode.iterm2"
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
@@ -69,8 +69,8 @@ const pasteScript = `
 on run argv
   set theTty to item 1 of argv
   set esc to ASCII character 27
-  if application "iTerm2" is not running then return "notfound"
-  tell application "iTerm2"
+  if application id "com.googlecode.iterm2" is not running then return "notfound"
+  tell application id "com.googlecode.iterm2"
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
