@@ -290,18 +290,40 @@ func createProfile(name string) (Profile, error) {
 	return p, nil
 }
 
+// importCandidate: an old account folder the user can add, shown by name + email (no path).
+type importCandidate struct {
+	Dir   string `json:"dir"`
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+// accountEmail: email saved in a config dir's .claude.json (fast, no claude run).
+func accountEmail(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, ".claude.json"))
+	if err != nil {
+		return ""
+	}
+	var m struct {
+		OAuth struct {
+			Email string `json:"emailAddress"`
+		} `json:"oauthAccount"`
+	}
+	_ = json.Unmarshal(b, &m)
+	return m.OAuth.Email
+}
+
 // importCandidates: old account folders (~/.claude-<x>) not yet in the list.
-func importCandidates() []string {
+func importCandidates() []importCandidate {
 	have := map[string]bool{}
 	for _, p := range loadProfiles() {
 		have[p.Dir] = true
 	}
-	out := []string{}
+	out := []importCandidate{}
 	hits, _ := filepath.Glob(filepath.Join(Home, ".claude-*"))
 	for _, h := range hits {
 		// only real Claude config dirs: they hold a .claude.json (login + state)
 		if fi, err := os.Stat(h); err == nil && fi.IsDir() && validProfileDir(h) && !have[h] && fileExists(filepath.Join(h, ".claude.json")) {
-			out = append(out, h)
+			out = append(out, importCandidate{Dir: h, Name: strings.TrimPrefix(filepath.Base(h), ".claude-"), Email: accountEmail(h)})
 		}
 	}
 	return out

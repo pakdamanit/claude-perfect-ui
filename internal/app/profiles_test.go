@@ -128,14 +128,15 @@ func TestImportMovesSessionsWithoutOverwrite(t *testing.T) {
 	write(t, filepath.Join(old, "projects", "-x", "new.jsonl"), "NEW")
 	write(t, filepath.Join(old, "projects", "-y", "b.jsonl"), "B")
 	write(t, filepath.Join(old, "settings.json"), `{"old":1}`)
-	write(t, filepath.Join(old, ".claude.json"), "LOGIN")
+	const login = `{"oauthAccount":{"emailAddress":"a1@x"}}`
+	write(t, filepath.Join(old, ".claude.json"), login)
 	write(t, filepath.Join(h, ".claude-tmp", "projects", "-z", "z.jsonl"), "Z") // a copy, not an account
 
 	if _, _, err := importProfile(filepath.Join(h, ".claude-tmp"), ""); err == nil {
 		t.Error("non-account folder imported")
 	}
 
-	if c := importCandidates(); len(c) != 1 || c[0] != old {
+	if c := importCandidates(); len(c) != 1 || c[0].Dir != old || c[0].Name != "account1" || c[0].Email != "a1@x" {
 		t.Fatalf("candidates %v", c)
 	}
 	p, moved, err := importProfile(old, "")
@@ -158,7 +159,7 @@ func TestImportMovesSessionsWithoutOverwrite(t *testing.T) {
 	if read(filepath.Join(old, "settings.json.bak")) != `{"old":1}` {
 		t.Error("old settings lost")
 	}
-	if read(filepath.Join(old, ".claude.json")) != "LOGIN" {
+	if read(filepath.Join(old, ".claude.json")) != login {
 		t.Error("login touched")
 	}
 	if _, _, err := importProfile(old, ""); err == nil {

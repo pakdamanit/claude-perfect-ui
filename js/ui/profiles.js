@@ -126,8 +126,9 @@ export function ProfilesSection(){
         onInput=${e => setName(e.target.value)} onKeyDown=${e => { e.stopPropagation(); if (e.key === 'Enter') add(); }}/>
       <button class="btn" disabled=${!name.trim()} onClick=${add}>${t('Add and log in')}</button>
     </div>
-    ${(ps.importable || []).map(d => html`<div class="pf-imp"><span dir="ltr">${d.replace(/^.*\//, '~/')}</span>
-      <button class="btn ghost" onClick=${() => imp(d)}>${t('Import')}</button></div>`)}
+    ${(ps.importable || []).map(d => html`<div class="pf-imp"><span class="pf-main"><b>${d.name}</b>
+        <small dir="ltr">${d.email || t('Not logged in')}</small></span>
+      <button class="btn ghost" onClick=${() => imp(d.dir)}>${t('Import')}</button></div>`)}
     ${msg && html`<div class="hint" role="status">${t(msg)}</div>`}
   </section>`;
 }
