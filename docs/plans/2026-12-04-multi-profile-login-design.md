@@ -1,6 +1,6 @@
 # Multi-profile login — design
 
-Status: sections 1–3 agreed. Section 4 drafted, waiting for review.
+Status: built (steps 1–8, commits 1b36595…8ebb9ea). Not yet tested by hand: terminal-tab switch in iTerm, the error strip in the UI, the real usage-limit message, and whether Claude replaces the settings.json link when it saves.
 
 ## Goal
 
