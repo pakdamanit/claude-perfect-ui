@@ -4,6 +4,18 @@
 const LANGS = { en:'English', fa:'فارسی', ar:'العربية' };
 // English text -> [Persian, Arabic]
 const L10N = {
+  'Plan usage':['مصرف پلن','استخدام الخطة'], 'Session usage':['مصرف این بازه','استخدام الجلسة'], '5-hour rolling window':['بازه چرخشی ۵ ساعته','نافذة متجددة لـ 5 ساعات'],
+  'Weekly':['هفتگی','أسبوعي'], 'All models':['همه مدل‌ها','كل النماذج'], 'used':['مصرف‌شده','مستخدم'], 'left':['باقی‌مانده','متبقٍ'], 'Session':['بازه ۵ ساعته','الجلسة'],
+  'Resets':['شارژ مجدد','يُعاد'], 'Today':['امروز','اليوم'], 'Tomorrow':['فردا','غدًا'], 'Updated':['به‌روزرسانی','آخر تحديث'],
+  'min ago':['دقیقه پیش','دقيقة مضت'], 'h ago':['ساعت پیش','ساعة مضت'], 'days ago':['روز پیش','أيام مضت'],
+  'On pace':['هم‌سرعت با زمان','على الوتيرة'], 'ahead of pace':['جلوتر از زمان','أسرع من الوتيرة'],
+  'ahead of pace — using it faster than it refills':['جلوتر از زمان — سریع‌تر از شارژ شدن مصرف می‌کنید','أسرع من الوتيرة — تستهلك أسرع من التجدد'],
+  'under pace — you have room':['کمتر از زمان — جا دارید','أقل من الوتيرة — لديك مجال'],
+  'At this pace it runs out':['با این سرعت تمام می‌شود','بهذه الوتيرة ينفد'],
+  'even pace: where you would be if you spread usage over the whole window':['خط زرد: اگر مصرف را یکنواخت در کل بازه پخش کنید، الان باید اینجا باشید','الخط الأصفر: موضعك لو وزّعت الاستخدام بالتساوي على النافذة'],
+  'From Claude Code’s status line.':['از خط وضعیت Claude Code.','من شريط حالة Claude Code.'],
+  'Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.':['هنوز راه‌اندازی نشده. install.sh را دوباره اجرا کنید تا خط وضعیت Claude Code اضافه شود.','لم يُعدّ بعد. شغّل install.sh مرة أخرى لإضافة شريط حالة Claude Code.'],
+  'No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).':['هنوز داده‌ای نیست. بعد از پاسخ بعدی Claude در یک جلسه با پلن Claude.ai (Pro / Max) نمایش داده می‌شود.','لا بيانات بعد. تظهر بعد رد Claude التالي في جلسة بخطة Claude.ai (Pro / Max).'],
   'Follow':['دنبال‌کردن','متابعة'], 'Last reply':['پاسخ آخر','آخر رد'], 'Total out':['کل خروجی','إجمالي الناتج'], 'Context':['کانتکست','السياق'],
   'Settings':['تنظیمات','الإعدادات'], 'Saved in this browser':['در همین مرورگر ذخیره می‌شود','محفوظة في هذا المتصفح'],
   'Language':['زبان','اللغة'], 'Menus, labels and tooltips':['منوها، برچسب‌ها و راهنماها','القوائم والتسميات والتلميحات'],

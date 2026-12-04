@@ -105,6 +105,22 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(res)
+	case "statusline": // Claude Code's status line command: saves plan usage for the viewer
+		app.StatusLine(os.Stdin, os.Stdout)
+	case "statusline-setup", "statusline-remove":
+		var res string
+		var err error
+		if cmd == "statusline-setup" {
+			exe, _ := os.Executable()
+			res, err = app.SetupStatusLine("", exe)
+		} else {
+			res, err = app.RemoveStatusLine("")
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		fmt.Println(res)
 	case "version", "-v", "--version":
 		fmt.Println(app.Version)
 	case "help", "-h", "--help":
