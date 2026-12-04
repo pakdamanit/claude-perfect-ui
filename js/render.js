@@ -313,6 +313,39 @@ function releaseHeld(){
 document.addEventListener('mousedown', e=>{ if (e.button===0 && turnsEl.contains(e.target) && !e.target.closest('button,a,summary,input,textarea')) selDown=true; }, true);
 document.addEventListener('mouseup', ()=>{ selDown=false; setTimeout(releaseHeld, 0); }, true);
 document.addEventListener('selectionchange', ()=>{ if (held && !selDown) setTimeout(releaseHeld, 0); });
+// ---------- a sent message that Claude has not written down yet ----------
+// After "Sent" the message stays in the conversation (faded, spinner, seconds) until Claude Code
+// writes it to the transcript. That can take a while: a session without a terminal starts a new
+// `claude` process first, which connects all your MCP servers before it reads the message.
+let pendingSend=null, pendingTick=null;
+const PENDING_MAX_MS=10*60*1000;
+const promptCount=c=>c ? c.blocks.filter(b=>b.type==='prompt').length : 0;
+function markPending(sid, text){
+  pendingSend={ sid, text:String(text||''), t:Date.now(), base:promptCount(cache[sid]) };
+  clearInterval(pendingTick);
+  pendingTick=setInterval(()=>{
+    const el=document.querySelector('.pend-blk .ps-st');
+    if (!pendingSend || Date.now()-pendingSend.t>PENDING_MAX_MS){ clearPending(); return; }
+    if (el) el.textContent=pendingLabel();
+  }, 1000);
+  if (sid===view) renderWindow(view, 'bottom');
+}
+function clearPending(){
+  pendingSend=null; clearInterval(pendingTick); pendingTick=null;
+  document.querySelectorAll('.pend-blk').forEach(n=>n.remove());
+}
+function pendingLabel(){
+  const s=Math.round((Date.now()-pendingSend.t)/1000);
+  return (s<8 ? tr('Waiting for Claude…') : tr('Claude is starting up…'))+' '+s+'s';
+}
+function pendingBlock(){
+  const div=document.createElement('div'); div.className='blk prompt pend-blk'; div.setAttribute('aria-busy','true');
+  div.innerHTML=headHtml('You','', 'user', null, '<span class="stat ps"><i class="ps-spin"></i><span class="ps-st" role="status">'+esc(pendingLabel())+'</span></span>');
+  const t=document.createElement('div'); t.className='md ps-t'; t.dir='auto'; t.textContent=pendingSend.text; div.appendChild(t);
+  return div;
+}
+window.markPending=markPending;
+
 function renderWindow(key, keepScroll, newCount){
   const c=cache[key]; if (!c) return;
   // only live updates wait; switching sessions or your own actions ('bottom' / 'keep') render now
@@ -332,6 +365,10 @@ function renderWindow(key, keepScroll, newCount){
     if (i>=firstNew) n.classList.add('is-new');
     n.dataset.bi=i;   // block index: search hits scroll to it (js/export.js jumpToTs)
     turnsEl.appendChild(n);
+  }
+  if (pendingSend && pendingSend.sid===key){
+    if (promptCount(c)>pendingSend.base) clearPending();    // Claude wrote it down: the real one is on screen
+    else turnsEl.appendChild(pendingBlock());
   }
   olderWrap.classList.toggle('show', start>0);
   olderBtn.textContent='↑ Show '+Math.min(start,PAGE())+' older ('+start+' hidden)';
