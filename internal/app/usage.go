@@ -77,15 +77,37 @@ func saveUsage(rl map[string]any, sid string) {
 // ahead > 0 means used faster than the window passes (you may run out before it resets).
 func usageInfo() map[string]any {
 	res := map[string]any{"windows": []any{}, "updated": 0, "statusline": statusLineState()}
-	b, err := os.ReadFile(UsageFile)
-	if err != nil {
-		return res
-	}
 	var f struct {
 		RateLimits map[string]any `json:"rate_limits"`
 		Updated    int64          `json:"updated"`
 	}
-	if json.Unmarshal(b, &f) != nil {
+	if b, err := os.ReadFile(UsageFile); err == nil {
+		_ = json.Unmarshal(b, &f)
+	}
+	if f.RateLimits == nil {
+		f.RateLimits = map[string]any{}
+	}
+	// the full report from Claude Code (usagefetch.go): newer numbers win, per-model rows are added
+	planMu.Lock()
+	detail, detailAt, detailErr := usageDetail, usageAt, usageErr
+	planMu.Unlock()
+	if detail != nil {
+		for k, v := range detailWindows(mp(detail["rate_limits"])) {
+			if _, have := f.RateLimits[k]; !have || detailAt.Unix() > f.Updated {
+				f.RateLimits[k] = v
+			}
+		}
+		if detailAt.Unix() > f.Updated {
+			f.Updated = detailAt.Unix()
+		}
+		for k, v := range usageExtras(detail) {
+			res[k] = v
+		}
+	}
+	if detailErr != "" {
+		res["report_error"] = detailErr
+	}
+	if len(f.RateLimits) == 0 {
 		return res
 	}
 	now := float64(time.Now().Unix())
@@ -100,6 +122,9 @@ func usageInfo() map[string]any {
 		meta, known := usageWindows[k]
 		if !known {
 			meta.label, meta.secs, meta.order = strings.ReplaceAll(k, "_", " "), 7*86400, 9
+			if l := str(w["label"]); l != "" { // a per-model weekly window (model:<name>)
+				meta.label, meta.order = l, 5
+			}
 		}
 		row := map[string]any{"key": k, "label": meta.label, "window": meta.secs, "used": round1(used), "order": meta.order}
 		if reset > 0 {

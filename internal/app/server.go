@@ -143,6 +143,11 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 	case "/files":
 		writeJSON(w, 200, map[string]any{"items": listFiles(q.Get("sid"), q.Get("q"))})
 	case "/usage":
+		if q.Get("open") == "1" { // details panel open: fresher full report
+			refreshUsage(usageEveryOpen)
+		} else {
+			refreshUsage(usageEvery)
+		}
 		writeJSON(w, 200, usageInfo())
 	case "/queue":
 		writeJSON(w, 200, map[string]any{"items": bgQueueList(q.Get("sid"))})

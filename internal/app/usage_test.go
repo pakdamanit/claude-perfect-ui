@@ -76,3 +76,32 @@ func TestStatusLineSetupKeepsYours(t *testing.T) {
 		t.Fatalf("own status line not restored: %s", b)
 	}
 }
+
+func TestParseUsageReport(t *testing.T) {
+	line := []byte(`{"type":"control_response","response":{"subtype":"success","request_id":"cpu-usage","response":{` +
+		`"subscription_type":"max","rate_limits_available":true,"rate_limits":{` +
+		`"five_hour":{"utilization":81,"utilization_precise":80.6,"resets_at":"2026-12-04T18:10:00.478241+00:00"},` +
+		`"seven_day":{"utilization":11,"resets_at":"2026-12-10T23:00:00+00:00"},` +
+		`"model_scoped":[{"display_name":"Fable","utilization":34,"resets_at":"2026-12-10T23:00:00+00:00"}],` +
+		`"seven_day_breakdown":{"rows":[{"key":"claude_code","display_name":"Claude Code","percent":100,"percent_of_limit":11}]},` +
+		`"extra_usage":{"is_enabled":false,"monthly_limit":2000,"used_credits":0,"currency":"USD","decimal_places":2,"disabled_reason":"out_of_credits"}}}}}`)
+	d, err := parseUsageReport(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := detailWindows(mp(d["rate_limits"]))
+	five := ws["five_hour"].(map[string]any)
+	if five["used_percentage"] != 80.6 || five["resets_at"].(float64) != 1796407800 {
+		t.Fatalf("five_hour: %v", five)
+	}
+	if fable := ws["model:Fable"].(map[string]any); fable["used_percentage"] != 34.0 || fable["label"] != "Fable" {
+		t.Fatalf("model row: %v", ws)
+	}
+	ex := usageExtras(d)
+	if ex["plan"] != "max" || ex["models"] != 1 || len(ex["breakdown"].([]any)) != 1 || ex["extra"].(map[string]any)["reason"] != "out_of_credits" {
+		t.Fatalf("extras: %v", ex)
+	}
+	if _, err := parseUsageReport([]byte(`{"response":{"subtype":"error","error":"nope"}}`)); err == nil {
+		t.Fatal("want error")
+	}
+}

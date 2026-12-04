@@ -1,28 +1,29 @@
 // claude-perfect-ui · plan usage "fuel gauge" in the top bar + details panel (Preact)
-// GET /usage: the 5-hour session and weekly windows Claude Code passes to its status line
-// (saved by `claude-perfect-ui statusline`), with pace: elapsed = how much of the window has
-// passed; ahead = used − elapsed (> 0: using it faster than it refills).
+// GET /usage: the 5-hour session, weekly and per-model weekly windows (status line + Claude Code's
+// usage report), with pace: elapsed = how much of the window has passed; ahead = used − elapsed
+// (> 0: using it faster than it refills). Also plan, weekly breakdown by app, extra usage.
 import { html, useStore, useState, useEffect, useRef, t, Icon } from './lib.js';
 
 const FUEL = '<path d="M3 22V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17"/><path d="M2 22h13M3 11h11"/><path d="M14 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>';
-const POLL = 20000;
-const SUB = { five_hour: '5-hour rolling window' };
+const POLL = 20000, POLL_OPEN = 15000;
 const level = used => used >= 85 ? 'bad' : used >= 60 ? 'mid' : 'ok';
 
 // ---------- data: one shared poll for the gauge and the panel ----------
 Store.define('usage', null);
-let busy = false;
+let busy = false, panelOpen = false;
 async function load(){
   if (busy) return; busy = true;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
-  try { const r = await fetch('/usage', { cache: 'no-store', signal: ctl.signal }); if (r.ok) Store.set('usage', await r.json()); }
+  try { const r = await fetch('/usage' + (panelOpen ? '?open=1' : ''), { cache: 'no-store', signal: ctl.signal }); if (r.ok) Store.set('usage', await r.json()); }
   catch (e) {} finally { clearTimeout(to); busy = false; }
 }
-load(); setInterval(() => { if (document.visibilityState === 'visible') load(); }, POLL);
+load(); setInterval(() => { if (document.visibilityState === 'visible' && !panelOpen) load(); }, POLL);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 
-// ---------- formatting ----------
+// ---------- formatting (digits follow the UI language) ----------
 const loc = () => (lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar' : 'en-GB');
+const pct = n => new Intl.NumberFormat(loc(), { maximumFractionDigits: 0 }).format(Math.round(n)) + (lang === 'en' ? '%' : '٪');
+const num = n => new Intl.NumberFormat(loc()).format(n);
 function when(ts){
   const d = new Date(ts * 1000), now = new Date(), day = 864e5;
   const d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), n0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -34,11 +35,14 @@ function when(ts){
 function ago(sec){
   const s = Math.max(0, Date.now() / 1000 - sec);
   if (s < 90) return t('just now');
-  if (s < 5400) return Math.round(s / 60) + ' ' + t('min ago');
-  if (s < 172800) return Math.round(s / 3600) + ' ' + t('h ago');
-  return Math.round(s / 86400) + ' ' + t('days ago');
+  if (s < 5400) return num(Math.round(s / 60)) + ' ' + t('min ago');
+  if (s < 172800) return num(Math.round(s / 3600)) + ' ' + t('h ago');
+  return num(Math.round(s / 86400)) + ' ' + t('days ago');
 }
-const pct = n => Math.round(n) + '%';
+function money(v, decimals, cur){
+  if (typeof v !== 'number') return '';
+  return new Intl.NumberFormat(loc(), { style: 'currency', currency: cur || 'USD' }).format(v / Math.pow(10, decimals || 0));
+}
 // at the current rate, when would this window run out? (only when that is before the reset)
 function runsOut(w){
   if (!w.resets_at || !(w.elapsed > 2) || !(w.used > 0) || w.used >= 100) return 0;
@@ -49,42 +53,72 @@ function runsOut(w){
 const live = u => (u && u.windows || []).filter(w => !w.expired);
 // the window closest to running out drives the gauge
 const tightest = u => live(u).reduce((a, w) => (!a || w.used > a.used ? w : a), null);
+const short = w => w.key === 'five_hour' ? t('5h') : w.key === 'seven_day' ? t('7d') : w.label;
+const title = w => w.key === 'five_hour' ? t('Session usage') : t(w.label);
 
-// ---------- one bar: fill = used, yellow tick = where an even pace would be now ----------
-function Bar({ w, small }){
-  return html`<span class=${'ug-bar ' + level(w.used) + (small ? ' sm' : '')} aria-hidden="true">
+// ---------- one bar: fill = used, white marker = where an even pace would be now ----------
+function Bar({ w }){
+  return html`<span class=${'ug-bar ' + level(w.used)} aria-hidden="true">
     <i class="ug-fill" style=${'width:' + Math.min(100, w.used) + '%'}></i>
     ${w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + w.elapsed + '%'}></i>`}
   </span>`;
 }
 
-function Row({ w }){
+function Row({ w, note }){
   const out = runsOut(w), a = w.ahead;
   const pace = a === undefined ? '' : Math.abs(a) < 3 ? t('On pace')
     : a > 0 ? pct(a) + ' ' + t('ahead of pace — using it faster than it refills') : pct(-a) + ' ' + t('under pace — you have room');
   return html`<div class="ug-row">
-    <div class="ug-top"><span class="ug-name"><b>${t(w.key === 'five_hour' ? 'Session usage' : w.label)}</b>
-      ${w.key === 'five_hour' ? html`<small>${t(SUB.five_hour)}</small>` : html`<span class="ug-tag">${t('Weekly')}</span>`}</span>
+    <div class="ug-top"><span class="ug-name"><b>${title(w)}</b>
+      ${w.key === 'five_hour' ? html`<small>${t('5-hour rolling window')}</small>` : html`<span class="ug-tag">${t('Weekly')}</span>`}</span>
       <span class=${'ug-pct ' + level(w.used)}>${pct(w.used)} <small>${t('used')}</small></span></div>
     <${Bar} w=${w}/>
     <div class="ug-meta">
       ${w.resets_at && html`<span>${t('Resets')} ${when(w.resets_at)}</span>`}
       ${pace && html`<span class=${'ug-pacetxt ' + (a >= 3 ? 'ahead' : '')}>${pace}</span>`}
       ${out > 0 && html`<span class="ug-out">${t('At this pace it runs out')} ${when(out)}</span>`}
+      ${note && html`<span class="ug-note">${note}</span>`}
     </div>
   </div>`;
 }
 
+function Breakdown({ rows }){
+  if (!rows || !rows.length) return null;
+  return html`<div class="ug-row ug-brk">
+    <div class="ug-top"><span class="ug-name"><b>${t('This week by app')}</b><small>${t('Share of your weekly usage')}</small></span></div>
+    ${rows.map(r => html`<div class="ug-brow"><span class="ug-blbl">${t(r.label)}</span>
+      <span class="ug-bar thin" aria-hidden="true"><i class="ug-fill" style=${'width:' + Math.min(100, r.share || 0) + '%'}></i></span>
+      <span class="ug-bval">${pct(r.share || 0)}</span></div>`)}
+  </div>`;
+}
+
+function Extra({ e }){
+  if (!e) return null;
+  const used = money(e.used, e.decimals, e.currency), lim = money(e.limit, e.decimals, e.currency);
+  const why = e.reason === 'out_of_credits' ? t('out of credits') : e.reason ? e.reason.replace(/_/g, ' ') : '';
+  return html`<div class="ug-extra"><b>${t('Extra usage')}</b>
+    <span>${e.enabled ? t('on') : t('off')}${!e.enabled && why ? ' · ' + why : ''}${lim ? ' · ' + used + ' / ' + lim : ''}</span></div>`;
+}
+
 function Panel({ u }){
-  const ws = live(u);
+  const ws = live(u), models = ws.filter(w => w.key.startsWith('model:'));
+  const noModels = u && u.models_known && u.models === 0 ? t('Your plan has no separate per-model weekly limits.') : '';
   return html`<div class="ug-pop" role="dialog" aria-label=${t('Plan usage')} dir=${lang === 'en' ? 'ltr' : 'rtl'} onClick=${e => e.stopPropagation()}>
-    <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.updated > 0 && html`<span>${t('Updated')} ${ago(u.updated)}</span>`}</div>
-    ${ws.length ? ws.map(w => html`<${Row} w=${w}/>`)
-      : html`<p class="ug-empty">${u && u.statusline === 'off'
+    <div class="ug-head"><b>${t('Plan usage')}</b>${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
+      ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}</div>
+    ${ws.length ? html`
+      ${ws.filter(w => !w.key.startsWith('model:')).map(w => html`<${Row} w=${w} note=${w.key === 'seven_day' && !models.length ? noModels : ''}/>`)}
+      ${models.map(w => html`<${Row} w=${w}/>`)}
+      <${Breakdown} rows=${u.breakdown}/>
+      <${Extra} e=${u.extra}/>`
+      : html`<p class="ug-empty">${u && u.statusline === 'off' && !u.plan
         ? t('Not set up yet. Run install.sh again: it adds Claude Code’s status line, which passes the usage here.')
         : t('No usage yet. It shows after Claude’s next reply in a Claude.ai plan session (Pro / Max).')}</p>`}
-    <div class="ug-foot"><span class="ug-key"><i class="ug-pace demo"></i>${t('even pace: where you would be if you spread usage over the whole window')}</span>
-      <span>${t('From Claude Code’s status line.')}</span></div>
+    <div class="ug-foot">
+      <span class="ug-key"><span class="ug-bar demo" aria-hidden="true"><i class="ug-fill" style="width:62%"></i><i class="ug-pace" style="inset-inline-start:45%"></i></span>
+        ${t('White line = even pace (where you’d be if you spread usage over the whole window). Bar past the line: you’re using it faster than it refills.')}</span>
+      <span>${t('From Claude Code (status line and usage report).')}</span>
+    </div>
   </div>`;
 }
 
@@ -93,26 +127,28 @@ export function UsageGauge(){
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
+    panelOpen = open;
     if (!open) return;
-    load();
+    load(); const again = setTimeout(load, 3500), id = setInterval(load, POLL_OPEN);   // the report takes a few seconds
     const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     const esc = e => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('click', off); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
+    return () => { clearTimeout(again); clearInterval(id); document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
   }, [open]);
   const u = Store.get('usage'), w = tightest(u);
-  const left = w ? Math.max(0, 100 - w.used) : null;
-  const tip = w ? t(w.key === 'five_hour' ? 'Session' : w.label) + ': ' + pct(left) + ' ' + t('left') + (w.ahead >= 3 ? ' · ' + t('ahead of pace') : '') : t('Plan usage');
+  const left = w ? Math.max(0, 100 - w.used) : null, fast = w && w.ahead >= 3;
+  const tip = w ? title(w) + ': ' + pct(left) + ' ' + t('left') + (fast ? ' · ' + t('ahead of pace') : '') + ' — ' + t('click for details') : t('Plan usage');
   return html`<div class="ug-wrap" ref=${ref}>
-    <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (w && w.ahead >= 3 ? ' fast' : '')}
+    <button class=${'ug-btn tip-r' + (open ? ' tipoff' : '') + (w ? ' ' + level(w.used) : ' none') + (fast ? ' fast' : '')}
       aria-expanded=${String(open)} aria-haspopup="dialog" data-tip=${tip} aria-label=${tip}
       onClick=${e => { e.stopPropagation(); setOpen(o => !o); }}>
       <${Icon} d=${FUEL} size=${15}/>
+      ${w && html`<span class="ug-win">${short(w)}</span>`}
       <span class="ug-tank" aria-hidden="true">
         <i class="ug-fill" style=${'width:' + (left === null ? 0 : left) + '%'}></i>
         ${w && w.elapsed !== undefined && html`<i class="ug-pace" style=${'inset-inline-start:' + (100 - w.elapsed) + '%'}></i>`}
       </span>
-      <span class="ug-num">${left === null ? '—' : pct(left)}</span>
+      <span class="ug-num">${left === null ? '—' : html`<b>${pct(left)}</b> <small>${t('left')}</small>`}</span>
     </button>
     ${open && html`<${Panel} u=${u}/>`}
   </div>`;
