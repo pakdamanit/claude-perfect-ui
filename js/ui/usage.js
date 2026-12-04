@@ -215,7 +215,7 @@ function Panel({ u: all }){
     <div class="ug-head"><b>${t('Plan usage')}</b>${others.length ? html`<span class="ug-tag">${curName || t('Main')}</span>` : null}${u && u.plan && html`<span class="ug-plan">${u.plan.charAt(0).toUpperCase() + u.plan.slice(1)}</span>`}
       ${u && u.updated > 0 && html`<span class="ug-upd">${t('Updated')} ${ago(u.updated)}</span>`}
       <button class=${'ug-refresh' + (Store.get('usageRefreshing') ? ' spin' : '')} onClick=${refreshNow} disabled=${Store.get('usageRefreshing')}
-        aria-label=${t('Refresh usage')} data-tip=${t('Refresh usage')}><${Icon} d=${REFRESH} size=${14}/></button></div>
+        aria-label=${t('Refresh usage')} title=${t('Refresh usage')}><${Icon} d=${REFRESH} size=${14}/></button></div>
     ${ws.length ? html`
       ${ws.filter(w => !w.key.startsWith('model:')).map(w => html`<${Row} w=${w} note=${w.key === 'seven_day' && !models.length ? noModels : ''}/>`)}
       ${models.map(w => html`<${Row} w=${w}/>`)}
