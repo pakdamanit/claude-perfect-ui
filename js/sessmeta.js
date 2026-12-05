@@ -203,6 +203,7 @@ const TabActions = (() => {
       if (!r.ok || !j.sid){ if (j.error === 'bad token') tok = null; toast(tr('Could not start') + (j.error ? ': ' + j.error : '')); return false; }
       toast(tr('New session started in the background'));
       if (window.playSound) window.playSound('sent');
+      if (typeof addPendingSession === 'function'){ addPendingSession(j.sid, cwd, text); return true; }   // tab shows at once
       let n = 0; const go = () => { if ((sessions || []).some(s => s.sid === j.sid)){ if (typeof switchTo === 'function') switchTo(j.sid); } else if (++n < 60) setTimeout(go, 500); };
       go(); return true;
     } catch (e){ toast(tr('Could not start')); return false; }

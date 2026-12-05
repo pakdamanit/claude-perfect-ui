@@ -129,7 +129,7 @@ function FileMenu({ items, sel, onPick, onHover }){
 }
 
 // ---------- model + effort (typed as /model X or /effort X; Claude Code also saves them as your default) ----------
-const EFFORTS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
+const EFFORTS = [['auto', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Max']];
 const shortModel = m => { const x = (m || '').match(/(opus|sonnet|haiku|fable|mythos)[-_ ]?(\d+(?:-\d{1,2}(?!\d))?)?/i); return x ? x[1][0].toUpperCase() + x[1].slice(1) + (x[2] ? ' ' + x[2].replace(/-/g, '.') : '') : (m || '—'); };
 const baseModel = m => { const x = (m || '').match(/^claude-(fable|opus|sonnet|haiku)-(\d)(-\d{1,2}(?!\d))?/); return x ? x[0] : ''; };
 
@@ -512,9 +512,9 @@ export function Composer(){
       ${fq !== null && html`<${FileMenu} items=${files} sel=${Math.min(fsel, Math.max(0, (files || []).length - 1))} onPick=${pickFile} onHover=${setFsel}/>`}
       ${pend && html`<div class=${'cmp-pend st-' + pend.st} role="status" aria-live="polite">
         <span class="cp-ic">${pend.st === 'sending' ? html`<i class="cp-spin"></i>` : pend.st === 'err' ? '!' : '✓'}</span>
-        <bdi class="cp-t" dir="auto">${pend.text || (pend.imgs ? t('Image') : '')}</bdi>
-        ${pend.imgs > 0 && html`<span class="cq-img"><${Icon} d=${I.clip} size=${12}/>${pend.imgs}</span>`}
         <span class="cp-st">${t(pend.st === 'sending' ? 'Sending…' : pend.st === 'queued' ? 'Queued' : pend.st === 'ok' ? 'Sent' : 'Not sent')}</span>
+        <bdi class="cp-t" dir="auto">${pend.text || (pend.imgs ? t('Image') : '')}</bdi>
+        ${pend.imgs > 0 && html`<span class="cp-img" title=${t('Image')}><${Icon} d=${I.clip} size=${11}/>${pend.imgs}</span>`}
         ${pend.st === 'err' && html`<button class="cp-x" aria-label=${t('Close')} onClick=${() => setPend(null)}><${Icon} d=${I.x} size=${12} sw=${2.6}/></button>`}
       </div>`}
       ${queue.length > 0 && html`<div class="cmp-queue" role="list" aria-label=${t('Queued messages')}>
@@ -558,7 +558,7 @@ export function Composer(){
             <button class="cmp-chip" aria-haspopup="menu" aria-expanded=${String(menu === 'effort')} onClick=${e => { e.stopPropagation(); setMenu(menu === 'effort' ? '' : 'effort'); }}>
               <${Icon} d=${I.brain} size=${14}/><span>${t('Thinking')}</span><${Icon} d=${I.down} size=${12}/></button>
             ${menu === 'effort' && html`<${PickMenu} title="Thinking effort" note="Also becomes your default for new sessions." opts=${EFFORTS}
-              onPick=${v => { closeMenu(true); cmd('effort', v, 'Effort changed. It is also your default for new sessions now.'); }} onClose=${closeMenu}/>`}
+              onPick=${v => { closeMenu(true); cmd('effort', v, v === 'auto' ? 'Effort reset to the model default.' : 'Effort changed. It is also your default for new sessions now.'); }} onClose=${closeMenu}/>`}
           </div>
           ${mode.mode && html`<div class="cmp-menuwrap">
             <button class=${'cmp-chip cmp-mode m-' + mode.mode} aria-haspopup="menu" aria-expanded=${String(menu === 'mode')}

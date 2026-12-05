@@ -4,12 +4,28 @@
 async function fetchText(path){
   try { const r=await fetch(path+'?_='+Date.now(),{cache:'no-store'}); return r.ok ? await r.text() : null; } catch(e){ return null; }
 }
+// A new background session has no transcript for the first seconds (Claude is still starting),
+// so the watcher does not list it yet. Show a placeholder tab at once; the real row replaces it.
+let pendingNew=[];
+function mergePending(){
+  const now=Date.now();
+  pendingNew=pendingNew.filter(p=>!sessions.some(s=>s.sid===p.sid) && now-p.at<120000);
+  for (const p of pendingNew) sessions.unshift({ sid:p.sid, label:p.label, mtime:now/1000, tok:0, last:0, ctx:0, nag:0, nrun:0,
+    title:'', cwd:p.cwd, busy:true, phase:'starting', since:p.at/1000, model:'', open:true, psince:0, pending:true });
+}
+function addPendingSession(sid, cwd, text){
+  const label=(text||'').replace(/\s+/g,' ').trim().slice(0,40) || sid.slice(0,8);
+  pendingNew.push({ sid, cwd, label, at:Date.now() });
+  sessions=sessions.filter(s=>s.sid!==sid); mergePending();
+  switchTo(sid);
+}
 async function loadIndex(){
   const txt=await fetchText('sessions/index.tsv'); if (txt===null) return;
   sessions=txt.trim().split('\n').filter(Boolean).map(l=>{
     const [sid,label,mtime,tok,last,ctx,nag,nrun,title,cwd,busy,phase,since,model,open,psince]=l.split('\t');
     return { sid, label:label||sid.slice(0,8), mtime:+mtime||0, tok:+tok||0, last:+last||0, ctx:+ctx||0, nag:+nag||0, nrun:+nrun||0, title:title||'', cwd:cwd||'', busy:busy==='1', phase:phase||'', since:+since||0, model:model||'', open:open!=='0', psince:+psince||0 };
   }).sort((a,b)=>b.mtime-a.mtime);
+  mergePending();
   if (!current && sessions.length) switchTo(sessions[0].sid);
   // The index is rewritten every cycle; a watcher restart or a half-written file can miss the open
   // session for a moment. Never jump on that: only leave if it has been gone for 30s straight.

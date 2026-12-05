@@ -1501,16 +1501,20 @@ body.rtlui .cmp-queue{ direction:rtl; font-family:'Inter Variable','Vazirmatn',s
 .cmp-files .cf-dir{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;direction:rtl;text-align:left}
 
 /* message on its way: shows at once, so typing never feels frozen */
-.cmp-pend{ display:flex; align-items:center; gap:8px; margin:0 0 6px; padding:7px 10px; border-radius:12px; font-size:12.5px;
-  background:var(--surface-2); border:1px solid var(--line-2); animation:cpIn .16s ease-out; }
+.cmp-pend{ display:flex; align-items:center; gap:8px; width:fit-content; max-width:100%; margin:0 0 6px; padding:5px 12px 5px 6px; border-radius:999px; font-size:12.5px;
+  background:var(--surface-2); border:1px solid var(--line-2); box-shadow:0 2px 8px rgba(0,0,0,.18); animation:cpIn .16s ease-out; }
+body.rtlui .cmp-pend{ padding:5px 6px 5px 12px; }
 @keyframes cpIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
-.cmp-pend .cp-ic{ flex:none; width:18px; height:18px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; }
+.cmp-pend .cp-ic{ flex:none; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; }
 .cmp-pend .cp-spin{ width:13px; height:13px; border-radius:50%; border:2px solid var(--line-2); border-top-color:var(--primary); animation:cpSpin .7s linear infinite; }
 @keyframes cpSpin{ to{ transform:rotate(360deg); } }
-.cmp-pend .cp-t{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
-.cmp-pend .cp-st{ flex:none; font-size:11px; color:var(--dim); }
+.cmp-pend .cp-st{ flex:none; font-size:11.5px; font-weight:600; color:var(--primary); }
+.cmp-pend .cp-st::after{ content:''; display:inline-block; width:1px; height:12px; margin-inline-start:8px; vertical-align:-2px; background:var(--line-2); }
+.cmp-pend .cp-t{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
+.cmp-pend .cp-img{ flex:none; display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:999px; background:var(--line-2); color:var(--dim); font-size:11px; font-variant-numeric:tabular-nums; }
 .cmp-pend.st-sending{ border-color:var(--accent-line); }
-.cmp-pend.st-sending .cp-t{ opacity:.75; }
+.cmp-pend.st-sending .cp-t{ opacity:.8; }
+.cmp-pend.st-ok .cp-st, .cmp-pend.st-queued .cp-st{ color:var(--ok, #3fb950); }
 .cmp-pend.st-ok .cp-ic, .cmp-pend.st-queued .cp-ic{ background:color-mix(in srgb, var(--ok, #3fb950) 18%, transparent); color:var(--ok, #3fb950); }
 .cmp-pend.st-ok, .cmp-pend.st-queued{ animation:cpIn .16s ease-out, cpOut .4s ease-in 1.4s forwards; }
 @keyframes cpOut{ to{ opacity:0; transform:translateY(4px); } }

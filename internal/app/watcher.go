@@ -467,7 +467,41 @@ func psLines(args ...string) []string {
 }
 
 // liveSessionIDs: session ids of `claude --resume <uuid>` processes running now.
+// `ps` is slow on a busy Mac (1-3 s with ~1000 processes), and the watcher used to wait for it
+// on every pass before it read new messages. Now it runs in the background and each pass uses
+// the last result, so new messages show up without waiting for ps.
+var liveIDs struct {
+	sync.Mutex
+	ids     map[string]bool
+	at      time.Time
+	running bool
+}
+
 func liveSessionIDs() map[string]bool {
+	liveIDs.Lock()
+	if liveIDs.ids == nil { // first pass: nothing cached yet, wait once
+		liveIDs.Unlock()
+		ids := scanLiveSessionIDs()
+		liveIDs.Lock()
+		liveIDs.ids, liveIDs.at = ids, time.Now()
+	} else if !liveIDs.running && time.Since(liveIDs.at) > 2*time.Second {
+		liveIDs.running = true
+		go func() {
+			ids := scanLiveSessionIDs()
+			liveIDs.Lock()
+			liveIDs.ids, liveIDs.at, liveIDs.running = ids, time.Now(), false
+			liveIDs.Unlock()
+		}()
+	}
+	out := make(map[string]bool, len(liveIDs.ids))
+	for k, v := range liveIDs.ids {
+		out[k] = v
+	}
+	liveIDs.Unlock()
+	return out
+}
+
+func scanLiveSessionIDs() map[string]bool {
 	ids := map[string]bool{}
 	var lines []string
 	if IsMac {

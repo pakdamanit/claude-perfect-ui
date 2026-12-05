@@ -271,6 +271,7 @@ const L10N = {
   'Also becomes your default for new sessions.':['برای جلسه‌های جدید هم پیش‌فرض می‌شود.','يصبح أيضًا الافتراضي للجلسات الجديدة.'],
   'Model changed. It is also your default for new sessions now.':['مدل عوض شد. حالا برای جلسه‌های جدید هم پیش‌فرض است.','تم تغيير النموذج. وهو الآن الافتراضي للجلسات الجديدة أيضًا.'],
   'Effort changed. It is also your default for new sessions now.':['میزان تفکر عوض شد. حالا برای جلسه‌های جدید هم پیش‌فرض است.','تم تغيير مستوى التفكير. وهو الآن الافتراضي للجلسات الجديدة أيضًا.'],
+  'Effort reset to the model default.':['میزان تفکر به پیش‌فرض مدل برگشت.','تمت إعادة مستوى التفكير إلى الافتراضي للنموذج.'],
   'Up to 8 images per message.':['حداکثر 8 تصویر در هر پیام.','حتى 8 صور لكل رسالة.'],
   'Image too large (max 10 MB).':['تصویر خیلی بزرگ است (حداکثر 10 مگابایت).','الصورة كبيرة جدًا (الحد 10 ميغابايت).'],
   'Only PNG, JPG, GIF or WebP images.':['فقط تصویر PNG، JPG، GIF یا WebP.','فقط صور PNG أو JPG أو GIF أو WebP.'],

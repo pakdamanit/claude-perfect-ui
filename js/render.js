@@ -411,19 +411,25 @@ function switchTo(sid){ current=sid; setView(sid); }
 function setHTML(el,h){ if (el._h!==h){ el._h=h; el.innerHTML=h; return true; } return false; }
 // Tab order stays put: a session that prints something does not jump to the front.
 // New sessions come first (newest first); known ones keep their place. Saved, so a reload keeps it too.
+// A new session of a project that already has tabs goes in front of that project's first tab,
+// so its group stays where it is (it does not jump to the front of the bar).
 const TAB_ORDER_KEY='faview-tab-order';
 let tabOrder=(()=>{ try { const a=JSON.parse(localStorage.getItem(TAB_ORDER_KEY)||'[]'); return Array.isArray(a)?a:[]; } catch(e){ return []; } })();
 function stableTabs(list){
   const pos=new Map(tabOrder.map((sid,i)=>[sid,i]));
   const fresh=list.filter(s=>!pos.has(s.sid));                       // already newest first
-  const known=list.filter(s=>pos.has(s.sid)).sort((a,b)=>pos.get(a.sid)-pos.get(b.sid));
-  const out=fresh.concat(known);
   if (fresh.length){
-    const live=new Set(sessions.map(s=>s.sid));
-    tabOrder=fresh.map(s=>s.sid).concat(tabOrder.filter(sid=>live.has(sid)));
+    const live=new Set(sessions.map(s=>s.sid)), cwdOf=new Map(sessions.map(s=>[s.sid,s.cwd]));
+    const order=tabOrder.filter(sid=>live.has(sid));
+    for (const s of fresh.slice().reverse()){                         // oldest first, so the newest ends up first
+      const at=s.cwd ? order.findIndex(sid=>cwdOf.get(sid)===s.cwd) : -1;
+      order.splice(at<0 ? 0 : at, 0, s.sid);
+    }
+    tabOrder=order;
     try { localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(tabOrder.slice(0,500))); } catch(e){}
   }
-  return out;
+  const p=new Map(tabOrder.map((sid,i)=>[sid,i]));
+  return list.slice().sort((a,b)=>(p.has(a.sid)?p.get(a.sid):-1)-(p.has(b.sid)?p.get(b.sid):-1));
 }
 function buildTabs(){
   const bar=document.getElementById('tabs');
